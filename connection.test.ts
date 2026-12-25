@@ -1,0 +1,88 @@
+﻿import { test, expect } from "bun:test";
+import { connect } from "./connection";
+import { secret } from "./protocol";
+
+test("desktop independently checks inventory, deadlines, output cap, session and replay", async () => {
+  const pair = { platform: "Example", account: "alice", token: secret() };
+  const session = crypto.randomUUID();
+  const body = {
+    model: "lmstudio/text",
+    max_tokens: 12,
+    stream: true,
+    messages: [{ role: "user", content: "hi" }],
+  };
+  const request = {
+    op: "generate_text",
+    session,
+    id: crypto.randomUUID(),
+    deadline: Date.now() + 10000,
+    body,
+  };
+  const calls: string[] = [];
+  const responses: string[] = [];
+  const server = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    fetch(req, s) {
+      if (!s.upgrade(req)) return new Response(null, { status: 400 });
+    },
+    websocket: {
+      open(ws) {
+        ws.send(
+          JSON.stringify({
+            op: "hello",
+            session,
+            v: 1,
+            account: pair.account,
+            platform: pair.platform,
+          }),
+        );
+      },
+      message(ws, data) {
+        const op = JSON.parse(String(data)).op;
+        responses.push(op);
+        if (op === "inventory") {
+          for (const patch of [
+            { body: { ...body, model: "ollama/text" } },
+            { body: { ...body, max_tokens: 13 } },
+            { deadline: 1 },
+          ])
+            ws.send(
+              JSON.stringify({ ...request, id: crypto.randomUUID(), ...patch }),
+            );
+          ws.send(JSON.stringify(request));
+        }
+        if (op === "done") ws.send(JSON.stringify(request));
+      },
+    },
+  });
+  const connection = connect(
+    server.url.origin,
+    pair,
+    [body.model],
+    12,
+    {
+      discover: async () => [],
+      generate: async (b) => {
+        calls.push(b.model);
+        return { reason: "stop", usage: undefined };
+      },
+    },
+    (s) => responses.push(s),
+    () => {},
+  );
+  try {
+    for (
+      let i = 0;
+      i < 100 && !responses.some((r) => r.startsWith("Offline"));
+      i++
+    )
+      await Bun.sleep(10);
+    expect(calls).toEqual([body.model]);
+    expect(responses.filter((r) => r === "error")).toHaveLength(3);
+    expect(responses.at(-1)).toContain("Offline");
+  } finally {
+    connection.close();
+    server.stop(true);
+  }
+});
