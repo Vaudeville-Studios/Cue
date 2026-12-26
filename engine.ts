@@ -1,3 +1,4 @@
+import { applySamplers, type Sampling } from "./samplers";
 import { completionBody, transcriptWriter } from "./text-completion";
 import { localDefaults } from "./desktop-policy";
 import { defaults, KiB } from "./limits";
@@ -155,19 +156,21 @@ export function adapters(
     maxKiB = defaults.responseKiB,
     mode: "chat" | "text" = "chat",
     requestKiB = defaults.requestKiB,
+    sampling?: Sampling,
   ) {
     body = chat.parse(body);
     const engine = model.parse(body.model).split("/")[0] as Engine;
     const raw = mode === "text";
+    const sampled = applySamplers(body, sampling);
     const payload = JSON.stringify({
-      ...(raw ? completionBody(body) : body),
+      ...(raw ? completionBody(sampled) : sampled),
       model: localId(body.model),
       stream: true,
       stream_options: { include_usage: true },
     });
     if (Buffer.byteLength(payload) > requestKiB * KiB)
       throw Error("Request too large");
-    const output = raw ? transcriptWriter(write) : undefined;
+    const output = raw ? transcriptWriter(write, sampling?.stop) : undefined;
     const res = await call(engine, raw ? "/completions" : "/chat/completions", {
       method: "POST",
       signal,

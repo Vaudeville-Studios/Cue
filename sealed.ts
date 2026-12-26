@@ -1,4 +1,5 @@
-﻿import {
+import { profiles } from "./samplers";
+import {
   CompactEncrypt,
   compactDecrypt,
   exportPKCS8,
@@ -21,7 +22,11 @@ export async function deviceKeys() {
   };
 }
 export { comparison } from "./sdk/src/signing";
-const payload = z.strictObject({ messages: chat.shape.messages, reply: key });
+const payload = z.strictObject({
+  messages: chat.shape.messages,
+  reply: key,
+  profiles: profiles.optional(),
+});
 export async function openJob(body: Chat, privateKey: string | undefined) {
   const first = body.messages[0].content;
   if (!first.startsWith("cue-jwe:")) return;
@@ -35,13 +40,18 @@ export async function openJob(body: Chat, privateKey: string | undefined) {
       contentEncryptionAlgorithms: [enc],
     },
   );
-  const { messages, reply } = payload.parse(
+  const {
+    messages,
+    reply,
+    profiles: sampling,
+  } = payload.parse(
     JSON.parse(new TextDecoder("utf8", { fatal: true }).decode(plaintext)),
   );
   const responseKey = Buffer.from(reply, "hex");
   let sequence = 0;
   return {
     body: { ...body, messages },
+    sampling,
     seal: (frame: object) =>
       new CompactEncrypt(
         Buffer.from(JSON.stringify({ sequence: sequence++, ...frame })),

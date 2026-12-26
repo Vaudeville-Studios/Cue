@@ -114,3 +114,5 @@ See [Contributing](CONTRIBUTING.md) to add a compatible engine or report a probl
 Use **Check & download update** or enter `update` in the terminal and check `status`. A configured build contacts GitHub only on request. Install the verified ZIP manually. See [release setup and trust limits](docs/updates.md).
 
 **Reset Cue** under Startup and sharing requires confirmation. It pauses sharing and revokes the pending or active connection before removing local settings, including saved engine credentials and sign-in startup. Retry online if revocation fails. Installed models, chats, administrator policy and replay protection remain intact.
+
+For local generation, use the Chat Completion or Text Completion tab in RoleCall Generation to customize sampling separately for each format. The mode selected when sharing in Cue determines which settings apply. See PROTOCOL.md for compatibility and limits.

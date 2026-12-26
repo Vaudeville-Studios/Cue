@@ -1,4 +1,4 @@
-import {readJson} from "./sdk/src/response";
+import { readJson } from "./sdk/src/response";
 import { openJob } from "./sealed";
 import { fifo } from "./fifo";
 import { waitForIssue, type JobAuthorization } from "./job-authorization";
@@ -6,7 +6,13 @@ import type { Snapshot } from "./controls";
 import { localDefaults } from "./desktop-policy";
 import { defaults, effective, KiB, type Budget } from "./limits";
 import { z } from "zod";
-import { managementBytes, desktopVersion, type saved, command, type Event } from "./protocol";
+import {
+  managementBytes,
+  desktopVersion,
+  type saved,
+  command,
+  type Event,
+} from "./protocol";
 import { adapters } from "./engine";
 export type Pair = z.infer<typeof saved>;
 export function connect(
@@ -50,8 +56,10 @@ export function connect(
         redirect: "error",
         signal: AbortSignal.timeout(policy.bindingMs),
       });
-      const binding=z.strictObject({bound:z.boolean()}).parse(await readJson(response,managementBytes));
-      if(stopped)return;
+      const binding = z
+        .strictObject({ bound: z.boolean() })
+        .parse(await readJson(response, managementBytes));
+      if (stopped) return;
       if (!binding.bound) {
         status("Revoked. Disconnect to clear");
         return;
@@ -150,7 +158,7 @@ export function connect(
           deadline <= Date.now() ||
           body.max_tokens > limit
         ) {
-          activity("Request outside sharing limits",0,{waitMs:0});
+          activity("Request outside sharing limits", 0, { waitMs: 0 });
           send({ op: "error", session, id, code: "unavailable" });
           return;
         }
@@ -163,7 +171,9 @@ export function connect(
         const expires = Math.min(deadline, start + limits.seconds * 1000);
         const timeout = setTimeout(() => job.abort(), expires - start);
         const queued = queue.counts().active >= limits.parallel;
-        const slot = queue.acquire(job.signal, limits.parallel).catch(() => undefined);
+        const slot = queue
+          .acquire(job.signal, limits.parallel)
+          .catch(() => undefined);
         status("Generating");
         let started: number | undefined, tps: number | undefined;
         let result: Snapshot["recent"][number]["result"] = "Completed";
@@ -172,14 +182,27 @@ export function connect(
           if (authorization) {
             const issued = await waitForIssue(msg.proof, expires, job.signal);
             job.signal.throwIfAborted();
-            if (stopped || ws.readyState !== 1 || Date.now() >= expires || !authorization.permits(pair, body, msg.proof)) {
-              result = issued > Date.now() ? "Check computer clock" : "Request verification failed";
-              send({op:"error",session,id,code:"unavailable"});
+            if (
+              stopped ||
+              ws.readyState !== 1 ||
+              Date.now() >= expires ||
+              !authorization.permits(pair, body, msg.proof)
+            ) {
+              result =
+                issued > Date.now()
+                  ? "Check computer clock"
+                  : "Request verification failed";
+              send({ op: "error", session, id, code: "unavailable" });
               return;
             }
           }
           accepted = true;
-          send({op:"ack",session,id,...(queued ? {queued:true as const} : {})});
+          send({
+            op: "ack",
+            session,
+            id,
+            ...(queued ? { queued: true as const } : {}),
+          });
           await slot;
           started = Date.now();
           job.signal.throwIfAborted();
@@ -207,13 +230,15 @@ export function connect(
               job.signal.addEventListener("abort", cancel, { once: true });
               send({ op: "delta", id, session, text });
             });
+          const mode = textModels.includes(resolved) ? "text" : "chat";
           const end = await engine.generate(
             { ...(sealed?.body ?? body), model: resolved },
             job.signal,
             sealed ? async (text) => write(await sealed.seal({ text })) : write,
             limits.responseKiB,
-            textModels.includes(resolved) ? "text" : "chat",
+            mode,
             limits.requestKiB,
+            sealed?.sampling?.[mode],
           );
           job.signal.throwIfAborted();
           const elapsed = Date.now() - started;
@@ -222,12 +247,20 @@ export function connect(
           if (sealed) await write(await sealed.seal({ end }));
           send({ op: "done", id, session, ...end });
         } catch {
-          result = job.signal.aborted ? "Cancelled" : accepted ? "Engine failed" : "Request verification failed";
+          result = job.signal.aborted
+            ? "Cancelled"
+            : accepted
+              ? "Engine failed"
+              : "Request verification failed";
           send({
             op: "error",
             id,
             session,
-            code: job.signal.aborted ? "cancelled" : accepted ? "engine_failed" : "unavailable",
+            code: job.signal.aborted
+              ? "cancelled"
+              : accepted
+                ? "engine_failed"
+                : "unavailable",
           });
         } finally {
           clearTimeout(timeout);

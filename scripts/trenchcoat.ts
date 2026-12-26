@@ -2,7 +2,9 @@ import { z } from "zod";
 import { chat } from "../protocol";
 import { defaults, KiB } from "../limits";
 
-const completion = chat.omit({ messages: true }).extend({
+import { samplers } from "../samplers";
+const chatInput = samplers.extend(chat.shape);
+const completion = chatInput.omit({ messages: true }).extend({
   prompt: z.string().min(1),
   stop: z.array(z.string().min(1)).max(4),
   stream: z.literal(true),
@@ -31,7 +33,7 @@ export function trenchcoat(rehearsal = true) {
         (!raw && url.pathname !== "/v1/chat/completions")
       )
         return new Response(null, { status: 404 });
-      const input = (raw ? completion : chat).safeParse(
+      const input = (raw ? completion : chatInput).safeParse(
         await req.json().catch(() => null),
       );
       if (!input.success || input.data.model !== model)
