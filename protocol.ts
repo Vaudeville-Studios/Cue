@@ -26,12 +26,15 @@ export const offer = z.strictObject({
   platform: label,
   minutes: outputLimit.default(pairingMinutes),
 });
+export const accentColor = z.string().regex(/^#[a-fA-F0-9]{6}$/);
 export const claim = identity.extend({
+  accent: accentColor.optional(),
   comparison: z.string().optional(),
   account: label.nullable(),
 });
 export const saved = identity.extend({
   nickname: computerName.optional(),
+  accent: accentColor.optional(),
   token: key,
   deviceId: z.uuid().optional(),
   appCleanup: z.literal(true).optional(),

@@ -7,7 +7,7 @@ import { Database } from "bun:sqlite";
 import { randomUUID, randomBytes } from "node:crypto";
 import { z } from "zod";
 import {
-  pairingCode,
+  pairingCode, accentColor,
   localId,
   identity,
   chat,
@@ -59,6 +59,7 @@ export function gateway(
       code: string;
       name: string;
       account?: string;
+      accent?: string;
     }
   >();
   const peers = new Map<string, Peer>();
@@ -180,14 +181,15 @@ export function gateway(
         if (route === "POST /claim" && account) {
           if (!allowed("claim:" + account, config.claimsPerMinute))
             return fail("Too many attempts", 429);
-          const { code } = z
-            .strictObject({ code: pairingCode })
+          const { code, accent } = z
+            .strictObject({ code: pairingCode, accent: accentColor.optional() })
             .parse(JSON.parse(signedBody!));
           const p = [...pending.values()].find(
             (p) => p.code === code && !p.account && p.expires > Date.now(),
           );
           if (!p) return denied();
           p.account = account;
+          p.accent = accent;
           return Response.json({
             id: p.id,
             name: p.name,
@@ -197,7 +199,10 @@ export function gateway(
         const p = pending.get(token);
         if (p && p.expires > Date.now()) {
           if (route === "GET /pending")
-            return Response.json({ platform, account: p.account ?? null });
+            return Response.json({
+              platform, account: p.account ?? null,
+              accent: req.headers.get("x-cue-accent") === "hex" ? p.accent : undefined,
+            });
           if (route === "POST /approve" && p.account) {
             const body = identity.parse(await req.json());
             if (

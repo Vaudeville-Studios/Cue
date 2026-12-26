@@ -33,3 +33,16 @@
   --frame: 1px solid var(--seam);
   --quick: 130ms;
 }
+
+:root[data-tinted] {
+  --accent: color-mix(in srgb, var(--brand) 43%, var(--paper));
+  --wash: color-mix(in srgb, var(--brand) 17%, var(--canvas));
+  --light: color-mix(in srgb, var(--brand) 26%, var(--canvas));
+  --account-edge: color-mix(in srgb, var(--brand) 34%, var(--raised));
+  --account-fill: color-mix(in srgb, var(--brand) 9%, var(--canvas));
+  --footlight: var(--brand);
+}
+:root[data-tinted] .primary,
+:root[data-tinted] input[type="checkbox"]:checked {
+  border-color: color-mix(in srgb, var(--brand) 55%, var(--paper));
+}

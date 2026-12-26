@@ -4,7 +4,6 @@ export function spotlight() {
   const ctx = canvas?.getContext("2d");
   if (!canvas || !ctx) return;
   const motion = matchMedia("(prefers-reduced-motion: reduce)");
-  const color = getComputedStyle(canvas).getPropertyValue("--brand");
   canvas.width = 384;
   canvas.height = 216;
   let tilt = 0;
@@ -17,7 +16,7 @@ export function spotlight() {
         0.2 * Math.cos(-angle * b + t * speed)) *
       (0.8 + 0.2 * Math.sin(t * speed * 3));
     ctx!.clearRect(0, 0, 384, 216);
-    ctx!.fillStyle = color;
+    ctx!.fillStyle = getComputedStyle(canvas!).getPropertyValue("--brand").trim();
     for (let x = -512; x < 512; x++) {
       const angle = Math.cos(Math.atan2(x, 240) - tilt);
       ctx!.globalAlpha =
@@ -44,4 +43,5 @@ export function spotlight() {
   document.addEventListener("visibilitychange", refresh);
   motion.addEventListener("change", refresh);
   refresh();
+  return paint;
 }

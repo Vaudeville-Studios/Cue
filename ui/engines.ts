@@ -63,6 +63,16 @@ export function renderEngines(
       row.append(button);
     }
     container.append(row);
+    if (data.account && !data.unconfirmed) continue;
+    const list = document.createElement("ul");
+    list.setAttribute("aria-label", engineLabel(name) + " models");
+    for (const id of data.models) {
+      if (!id.startsWith(name + "/")) continue;
+      const item = document.createElement("li");
+      item.textContent = id.slice(name.length + 1);
+      list.append(item);
+    }
+    if (list.childElementCount) container.append(list);
   }
 }
 export function renderProfiles(

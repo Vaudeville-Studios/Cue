@@ -1,6 +1,6 @@
 // Embed the same offline control page in development and compiled builds.
 import { brand } from "../brand";
-import { logo, styles as theme } from "./identity";
+import { svg, styles as theme } from "./identity";
 import { glyphs, icon } from "../design/marks";
 import template from "./index.html" with { type: "text" };
 
@@ -15,7 +15,8 @@ const client = bundle();
 export const html = template
   .replaceAll("%%name%%", brand.name)
   .replace("%%publisher%%", brand.publisher)
-  .replace("%%mark%%", logo(30))
+  .replace("%%mark%%", svg.replace('width="256" height="256"', 'width="30" height="30" aria-hidden="true"')
+    .replaceAll(/fill="#[a-f0-9]{6}"/gi, 'fill="var(--footlight)"'))
   .replace(/%%icon:(\w+)%%/g, (_, name: keyof typeof glyphs) =>
     icon(glyphs[name], 18),
   )

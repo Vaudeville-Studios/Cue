@@ -1,6 +1,7 @@
 import { bindCaption } from "./caption";
 import { renderComputer, nickname } from "./computer";
-import { spotlight } from "./spotlight";
+import { applyAccent } from "./theme";
+import { pairingCode } from "./pairing-code";
 import { engineLabel } from "../catalog";
 import { el } from "./elements";
 import { renderActivity } from "./activity";
@@ -18,7 +19,6 @@ import {
 } from "../limits";
 type Account = z.infer<typeof identity> & { comparison?: string };
 
-spotlight();
 const appName = el("appName").textContent!;
 const limit = document.querySelector<HTMLInputElement>("#limit")!;
 const input = (key: keyof typeof defaults) =>
@@ -104,13 +104,7 @@ function list(data: Snapshot, reset: boolean) {
   if (reset) limit.value = String(data.limit);
   const models = el("models");
   models.replaceChildren();
-  if (!paired(data)) {
-    if (!data.url)
-      models.textContent =
-        data.models.map((id) => modelParts(id).join(" / ")).join("\n") ||
-        "Load a text model and scan again.";
-    return;
-  }
+  if (!paired(data)) return;
   for (const name of data.models) {
     const row = document.createElement("label"),
       box = document.createElement("input");
@@ -154,7 +148,10 @@ function headline(data: Snapshot) {
     : "Choose what to share";
 }
 function render(data: Snapshot) {
-  if (JSON.stringify(snapshot?.engines) !== JSON.stringify(data.engines))
+  applyAccent(paired(data) ? data.accent : undefined);
+  if (!snapshot || paired(snapshot) !== paired(data) ||
+      JSON.stringify(snapshot.models) !== JSON.stringify(data.models) ||
+      JSON.stringify(snapshot.engines) !== JSON.stringify(data.engines))
     renderEngines(data, act);
   const profiles = (rows: Snapshot["engines"]) =>
     JSON.stringify(rows.map(({ name, port }) => [name, port]));
@@ -256,7 +253,7 @@ function render(data: Snapshot) {
   const connected = paired(data);
   el("modelTitle").textContent =
     connected && data.models.length ? "Choose models" : "Local engines";
-  el("models").hidden = !data.engines.length || (!connected && !!data.url);
+  el("models").hidden = !data.engines.length || !connected;
   el("help").hidden = !connected || !data.models.length;
   el("activity").hidden =
     !connected || (!data.shared.length && !data.recent.length);
@@ -358,7 +355,7 @@ async function act(
           "Could not open your browser. Enter the code manually in Local Models.";
       minutes = result.minutes;
       waiting = true;
-      el("code").textContent = result.platform + " / " + result.code;
+      pairingCode(result.platform, result.code);
       op = "status";
     }
     function payload() {
@@ -410,7 +407,7 @@ async function act(
           };
       } catch {
         waiting = false;
-        el("code").textContent = "Request another code.";
+        el("code").textContent = "Code expired or unavailable. Choose Get pairing code to try again.";
       }
     }
     render(data);
@@ -422,6 +419,10 @@ async function act(
         ? "Could not save the name. Pause sharing and use up to 32 letters, numbers, spaces, periods, underscores or hyphens. Start with a letter or number."
         : op === "status"
         ? `Lost contact with ${appName}. Reopen ${appName} if it stopped.`
+        : op === "pair" || op === "pairBrowser"
+          ? "Could not request a pairing code. Check your connection and try again. If this continues, pairing may be paused."
+        : op === "approve"
+          ? "Approval failed. Check your connection and request a new code on both screens."
         : op === "configure" || op === "remove"
           ? "Could not save engine settings. Pause sharing and check your system credential store."
           : op === "startup"

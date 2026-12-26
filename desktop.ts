@@ -62,8 +62,7 @@ export async function desktop(...args: Parameters<typeof cueService>) {
         if (
           !options.windowAction ||
           (windowAction !== "minimize" &&
-            windowAction !== "maximize" &&
-            windowAction !== "drag")
+            windowAction !== "maximize")
         )
           return new Response(null, { status: 400 });
         options.windowAction(windowAction);

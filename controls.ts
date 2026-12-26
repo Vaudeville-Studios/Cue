@@ -90,6 +90,7 @@ export type Snapshot = {
   limits: z.infer<typeof defaultBudget>;
   relayLimits?: z.infer<typeof defaultBudget>;
   account?: string;
+  accent?: string;
   platform?: string;
   counts?: { active: number; waiting: number };
   recent: {
@@ -115,7 +116,7 @@ export type DesktopOptions = {
   policy?: typeof localDefaults;
   port?: number;
   pairingPage?: string;
-  windowAction?: (name: "minimize" | "maximize" | "drag") => void;
+  windowAction?: (name: "minimize" | "maximize") => void;
   onClose?: () => void;
   trayAvailable?: boolean | (() => boolean);
   preferencesDir?: string;

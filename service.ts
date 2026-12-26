@@ -155,6 +155,7 @@ export async function cueService(
       limits,
       relayLimits,
       account: pair?.account,
+      accent: pair?.unconfirmed ? undefined : pair?.accent,
       platform: pair?.platform,
       recent,
     };
@@ -174,6 +175,7 @@ export async function cueService(
       method: body ? "POST" : path === "/device" ? "DELETE" : "GET",
       headers: {
         "X-Cue-Version": desktopVersion,
+        ...(path === "/pending" ? { "X-Cue-Accent": "hex" } : {}),
         Authorization: "Bearer " + token,
         "content-type": "application/json",
       },
@@ -186,10 +188,11 @@ export async function cueService(
   }
   async function pendingClaim() {
     if (!pending || pair) throw Error("No pending pairing");
-    const { account, platform } = claim.parse(await api("/pending", pending));
+    const { account, platform, accent } = claim.parse(await api("/pending", pending));
     return {
       account,
       platform,
+      accent,
       comparison:
         account && keys
           ? comparison(account, deviceId, keys.publicKey)
@@ -303,8 +306,10 @@ export async function cueService(
         }
         return { ...result, opened };
       }
-      case "pending":
-        return pendingClaim();
+      case "pending": {
+        const { account, platform, comparison } = await pendingClaim();
+        return { account, platform, comparison };
+      }
       case "approve": {
         const { account, platform } = a;
         const expected = await pendingClaim();
@@ -318,6 +323,7 @@ export async function cueService(
         const approval: z.infer<typeof saved> = {
           account,
           platform,
+          accent: expected.accent,
           token: pending,
           privateKey: keys?.privateKey,
           deviceId,

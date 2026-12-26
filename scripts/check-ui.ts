@@ -92,14 +92,16 @@ try {
   assert.ok(await page.locator("#update").isDisabled());
   assert.equal(await page.innerText("#computer"), "");
   assert.equal(await page.innerText("#relay"), "https://example.org/cue");
-  for (const selector of ["#minimize", "#maximize", "header h1"])
+  for (const selector of ["#minimize", "#maximize"])
     await Promise.all([
       page.waitForResponse(
         (r) => r.status() === 204 && !!r.request().headers()["x-window"],
       ),
       page.click(selector),
     ]);
-  assert.deepEqual(chromeActions, ["minimize", "maximize", "drag"]);
+  assert.deepEqual(chromeActions, ["minimize", "maximize"]);
+  for (const [target, region] of [["header", "drag"], ["#maximize", "no-drag"]])
+    assert.equal(await page.evaluate('getComputedStyle(document.querySelector("' + target + '")).getPropertyValue("-webkit-app-region")'), region);
   assert.equal(
     await page.evaluate(
       "document.fonts.ready.then(()=>[...document.fonts].filter(f=>f.status==='loaded').length)",
@@ -152,6 +154,7 @@ try {
   await page.click("#removeServer");
   await page.waitForSelector("#servers:not([open])");
   assert.equal(await page.locator("#engines .row").count(), 2);
+  assert.equal(await page.locator("#engines li").count(), 2);
   const [connection, engines, startup] = await Promise.all(
     ["#connection", "#local", "#startupSettings"].map((selector) =>
       page.locator(selector).boundingBox(),
@@ -177,13 +180,24 @@ try {
   assert(!login);
   await page.click("#pairBrowser");
   await page.waitForSelector("#code:not(:empty)");
-  const code = (await page.innerText("#code")).split(" / ")[1];
+  const code = await page.innerText("#code strong");
+  await page.evaluate(() => {
+    let text = "";
+    Object.defineProperty(navigator, "clipboard", {value: {
+      writeText: async (value: string) => { text = value; },
+      readText: async () => text,
+    }});
+  });
+  await page.getByRole("button", { name: "Copy pairing code" }).click();
+  await page.getByText("Copied", { exact: true }).waitFor();
+  assert.equal(await page.evaluate("navigator.clipboard.readText()"), code);
   assert.equal(openedCode, code);
   assert.match(code, /^[A-F0-9]{12}$/);
+  const accent = "#5151ff";
   const res = await fetch(g.url + "/claim", {
     method: "POST",
-    headers: key.headers("fixture", "/claim", JSON.stringify({ code })),
-    body: JSON.stringify({ code }),
+    headers: key.headers("fixture", "/claim", JSON.stringify({ code, accent })),
+    body: JSON.stringify({ code, accent }),
   });
   assert.equal(res.status, 200);
   await page.waitForSelector("#approve");
@@ -192,8 +206,19 @@ try {
     await page.innerText("#studioName"),
     /^Computer: Studio [A-F0-9]{8}$/,
   );
+  const theme = () => page.evaluate('getComputedStyle(document.documentElement).getPropertyValue("--brand").trim()');
+  const original = await theme();
+  assert.notEqual(original, accent);
+  await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.click("#approve");
   await page.waitForSelector("#revoke");
+  await page.waitForSelector("html[data-tinted]");
+  assert.notEqual(await theme(), original);
+  assert.notEqual(await theme(), accent);
+  await page.waitForSelector('html[style*="' + accent + '"]');
+  assert.equal(await theme(), accent);
+  assert.equal(await page.evaluate('getComputedStyle(document.querySelector("#mark path:last-child")).fill'), "rgb(81, 81, 255)");
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await page.fill("#nickname", "Writing PC");
   await page.press("#nickname", "Enter");
   await page.locator("#computer").getByText("Writing PC").waitFor();
@@ -307,8 +332,10 @@ try {
     await page.innerText("#preferences"),
     /select your models again/i,
   );
+  assert.equal(await theme(), accent);
   await page.click("#revoke");
   await page.waitForSelector("#pair");
+  assert.equal(await theme(), original);
   assert.equal(readdirSync(preferencesDir).length, 0);
   assert.equal(await page.getByRole("checkbox").count(), 0);
   assert.equal(await page.locator("#models input:checked").count(), 0);

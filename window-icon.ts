@@ -45,21 +45,3 @@ export function windowIcon(handle: Pointer | null, path: string) {
     user.close();
   }
 }
-
-// Hand dragging to the Windows move loop only while the primary button is held.
-export function beginDrag(handle: Pointer | null) {
-  if (!handle) return;
-  const user = dlopen("user32.dll", {
-    GetAsyncKeyState: { args: ["i32"], returns: "i16" },
-    GetForegroundWindow: { args: [], returns: "ptr" },
-    PostMessageW: { args: ["ptr", "u32", "usize", "usize"], returns: "i32" },
-  });
-  try {
-    const { GetAsyncKeyState, GetForegroundWindow, PostMessageW } =
-      user.symbols;
-    if (GetForegroundWindow() === handle && GetAsyncKeyState(1) < 0)
-      PostMessageW(handle, 0x0112, 0xf012, 0); // WM_SYSCOMMAND, SC_MOVE | HTCAPTION
-  } finally {
-    user.close();
-  }
-}

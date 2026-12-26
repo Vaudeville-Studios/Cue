@@ -1,4 +1,4 @@
-import { windowIcon, beginDrag } from "./window-icon";
+import { windowIcon } from "./window-icon";
 import { vault } from "./vault";
 import { brand } from "./brand";
 // Electrobun runs the control window separately from the local inference service.
@@ -51,8 +51,7 @@ async function launch() {
     windowAction: windows
       ? (name) => {
           if (!frame) return;
-          if (name === "drag") beginDrag(frame.ptr);
-          else if (name === "minimize") frame.minimize();
+          if (name === "minimize") frame.minimize();
           else if (frame.isMaximized()) frame.unmaximize();
           else frame.maximize();
         }

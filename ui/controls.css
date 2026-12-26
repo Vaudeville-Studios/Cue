@@ -295,7 +295,7 @@ pre {
   max-width: 100%;
 }
 #code {
-  font-size: 1.25rem;
+  font: 1.25rem var(--data);
 }
 @media (prefers-reduced-motion: reduce) {
   button:enabled:is(:hover, :active) {
@@ -386,3 +386,28 @@ pre {
 
 #nameForm { display:grid; gap:var(--space); margin-top:var(--space); }
 #nickname { min-width:0; flex:1 1 10rem; }
+
+#code:has(button) { padding: 0; border-left-color: var(--brand); }
+#code button {
+  width: 100%;
+  justify-content: start;
+  flex-wrap: wrap;
+  background: transparent;
+  border-color: transparent;
+  padding: var(--gap);
+  font: inherit;
+}
+#code button:hover { background: var(--raised); }
+#code strong { user-select: text; letter-spacing: 0.07em; }
+#code span { margin-left: auto; color: var(--accent); font: 600 0.875rem var(--body); }
+#engines ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space);
+  margin: 0;
+  padding: 0 0 0 1.2rem;
+  list-style: none;
+  color: var(--muted);
+  font: 0.875rem var(--data);
+}
+#engines li { padding: 0.4rem 0.65rem; background: var(--raised); }
