@@ -4,11 +4,37 @@ Use a model on your computer to write replies in [RoleCall](https://rolecallstud
 
 Created by **ChiBee at Vaudeville Studios**.
 
-## Before you start
+## Install Cue
 
-You'll need a RoleCall account, a copy of Cue with RoleCall pairing enabled, and a text model running in an app like **Ollama** or **LM Studio**. Cue is in preview. If your copy only scans for models, it can't pair with RoleCall.
+Install Cue on **the computer that runs your model**, even if you play on your phone.
+
+> **Staff preview.** For RoleCall, ask the testing team for the current pairing-enabled build. The older 0.1.0 preview predates the pairing fixes. There is no public installer yet.
+
+| System | How to get started |
+| --- | --- |
+| **Windows x64** | If you have the current staff ZIP, choose **Extract All**. Keep the `.installer` folder beside **Cue-Setup.exe** and open **Cue-Setup.exe**. Cue needs WebView2 and Windows Credential Manager. |
+| **macOS 14 or later** | No verified Mac installer yet. To try local model detection, unlock your login Keychain and follow the Git steps below in Terminal. |
+| **Linux desktop** | No verified Linux installer yet. Use a desktop session with an unlocked keyring. [Install the Linux dependencies](docs/NATIVE.md), then follow the Git steps below in a terminal. |
+
+### Run from Git (all three systems)
+
+This lets you check whether Cue can find your models. **A standard Git build can't pair with RoleCall.** If you already installed the staff build, skip to [your first reply](#get-your-first-reply).
+
+You'll need access to this private repository, [Git](https://git-scm.com/downloads), [Node.js 22 or later](https://nodejs.org/en/download) and [Bun 1.4.2](https://bun.sh/). Open PowerShell on Windows or Terminal on macOS or Linux.
+
+```sh
+git clone https://github.com/Vaudeville-Studios/Cue.git
+cd Cue
+bun install --frozen-lockfile
+bunx playwright install chromium --only-shell
+bun run dev
+```
+
+To open it again, run `bun run dev` from the Cue folder. To create a local package instead, run `bun run package` and look in `artifacts`. Packaging alone doesn't enable pairing.
 
 ## Get your first reply
+
+You'll need a RoleCall account and a text model running in an app like **Ollama** or **LM Studio**.
 
 1. **Find your model.** Start your model app and turn on its local server. In Cue, choose **Add an engine**, select the app, check that the port matches, then choose **Save and scan**. Look for your model's name under the engine.
 2. **Link your computer.** Choose **Pair in browser**. Playing on another device? Choose **Get pairing code** and enter it on [RoleCall's Cue page](https://rolecallstudios.com/cue). Sign in and choose **Pair with Cue**.
