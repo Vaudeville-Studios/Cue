@@ -44,3 +44,9 @@ Read the [terminal operator guide](docs/terminal.md) before leaving a shared com
 ## Two-step pairing enforcement
 
 A claim is ephemeral. Only the authenticated management service can confirm the same pending account, ID and key. Cue polls for that receipt before accepting a separate local approval. The relay checks again at commit. Users must still compare the values. A click cannot prove visual inspection. Prior device records lack approval provenance and are restricted to removal. Never roll back to a relay that ignores this restriction.
+
+## Relay overload behavior
+
+New pairing, desktop management, platform calls, generation and recovery have separate in-memory admission budgets before body decoding. New pairing allows a burst of five requests per source and refills six per minute. Across the relay the burst is at most twelve and refill at most ninety per minute. At most three offers may be outstanding per source. Shared networks can share a limit. Pending requests and ingress buckets expire in memory. Neither stores source addresses in the device database. Railway deployments use the public edge X-Real-IP header for fairness only. Direct instances use the socket address. Never use this value for authorization. Rate limits reset on restart and apply per process. Verified traffic also has persistent quotas. Revocation and operator controls have separate capacity from ordinary traffic.
+
+These limits bound application work. Upstream bandwidth, connection slots and the provider edge can still saturate. Monitor Railway HTTP status counts, CPU and memory. During sustained overload pause new pairing with the operator controls while keeping revocation available. Preserve the deployed private network and volume settings. Never send production traffic to test limits.

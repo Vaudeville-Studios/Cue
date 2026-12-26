@@ -58,7 +58,7 @@ async function exercise(privateMode: boolean) {
     fetch(g.url + path, {
       method: b ? "POST" : "GET",
       headers: token
-        ? { authorization: "Bearer " + token }
+        ? { "content-type":"application/json", authorization: "Bearer " + token }
         : auth.headers(account, path, JSON.stringify(b)),
       body: JSON.stringify(b),
       signal,

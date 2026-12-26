@@ -1,4 +1,4 @@
-import { randomBytes } from "node:crypto";
+import { randomBytes, createPublicKey } from "node:crypto";
 import { z } from "zod";
 import { studio } from "./private-inventory";
 import { label, pairingCode, accentColor, identity } from "./protocol";
@@ -27,6 +27,7 @@ export function enrollment(
       id: string;
       publicKey: string;
       expires: number;
+      source: string;
       code: string;
       name: string;
       account?: string;
@@ -39,7 +40,8 @@ export function enrollment(
     route: string,
     account: string | undefined,
     token: string,
-    signedBody: string | undefined,
+    raw: string,
+    source: string,
     control: ReturnType<typeof safety>,
     allowed: (name: string, limit: number) => boolean,
   ) {
@@ -52,7 +54,7 @@ export function enrollment(
           id: z.uuid(),
           publicKey: z.string().min(1).max(1024),
         })
-        .parse(await req.json());
+        .parse(JSON.parse(raw));
       if (
         !control.pairing ||
         pending.size >= config.pending ||
@@ -62,8 +64,26 @@ export function enrollment(
         db.query("SELECT id FROM devices WHERE token=?").get(token)
       )
         return denied();
+      let active = 0;
+      for (const p of pending.values())
+        if (p.source === source && p.expires > Date.now() && ++active >= 3)
+          return fail("Finish or cancel an existing request", 429);
+      if (!publicKey.startsWith("-----BEGIN PUBLIC KEY-----\n"))
+        return fail("Invalid device key");
+      const key = createPublicKey(publicKey);
+      const canonical = key
+        .export({ type: "spki", format: "pem" })
+        .toString()
+        .trimEnd();
+      if (
+        key.asymmetricKeyType !== "ec" ||
+        key.asymmetricKeyDetails?.namedCurve !== "prime256v1" ||
+        (canonical !== publicKey && canonical + "\n" !== publicKey)
+      )
+        return fail("Invalid device key");
       const code = randomBytes(6).toString("hex").toUpperCase();
       pending.set(token, {
+        source,
         publicKey,
         id,
         code,
@@ -81,7 +101,7 @@ export function enrollment(
         return fail("Too many attempts", 429);
       const { code, accent } = z
         .strictObject({ code: pairingCode, accent: accentColor.optional() })
-        .parse(JSON.parse(signedBody!));
+        .parse(JSON.parse(raw));
       const p = [...pending.values()].find(
         (p) => p.code === code && !p.account && p.expires > Date.now(),
       );
@@ -97,7 +117,7 @@ export function enrollment(
     if (route === "POST /confirm" && account) {
       const { id, publicKey } = z
         .strictObject({ id: z.uuid(), publicKey: z.string().min(1).max(1024) })
-        .parse(JSON.parse(signedBody!));
+        .parse(JSON.parse(raw));
       const offer = [...pending.values()].find((p) => p.id === id);
       if (
         !offer ||
@@ -124,7 +144,7 @@ export function enrollment(
         });
       if (route === "POST /approve" && p.account) {
         if (!p.confirmed) return denied();
-        const body = identity.parse(await req.json());
+        const body = identity.parse(JSON.parse(raw));
         if (
           !control.pairing ||
           control.suspended(p.account) ||

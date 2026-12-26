@@ -1,3 +1,4 @@
+import {readJson} from "./sdk/src/response";
 import { changeAppKey } from "./app-key";
 import { deviceKeys, comparison } from "./sealed";
 import { renew, revokeBinding } from "./renew";
@@ -13,7 +14,7 @@ import { join } from "node:path";
 import { jobAuthorization } from "./job-authorization";
 import { connect } from "./connection";
 import {
-  desktopVersion,
+  desktopVersion, managementBytes,
   hash,
   secret,
   claim,
@@ -184,8 +185,7 @@ export async function cueService(
       redirect: "error",
       signal: AbortSignal.timeout(policy.managementMs),
     });
-    if (!res.ok) throw Error();
-    return res.json();
+    return readJson(res,managementBytes);
   }
   async function pendingClaim() {
     if (!pending || pair) throw Error("No pending pairing");

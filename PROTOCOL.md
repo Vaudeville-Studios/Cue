@@ -72,3 +72,7 @@ Management POST /devices accepts {"revokeAll":true}. POST /bindings accepts an a
 The signed /claim body may include an optional accent, a # followed by six hexadecimal digits. The relay stores this only on the pending request and includes it in /pending for clients requesting X-Cue-Accent: hex. A confirmed desktop stores the color with its local pairing. It has no effect on identity, authorization, or model selection.
 
 Enrollment requests use fixed-length JSON up to 4096 bytes. /pair requires twoPhase:true. /pending always includes confirmed and withholds accent until confirmation. Each 4-character verification group is displayed as RGB565, with the high five bits red, middle six green and low five blue, scaled to the nearest 8-bit channel. Compare exact text with Show codes.
+
+## Request budgets
+
+POST bodies must be fixed-length application/json in strict UTF-8 without content encoding. The relay caps ordinary management requests at 4 KiB, /bindings at 64 KiB, /safety at 128 KiB and chat at the configured request limit. The server body ceiling also applies. A relay body has ten seconds to finish. Cue accepts management replies up to 4 KiB. Invalid content, unsupported media and excess load produce errors instead of pending offers. After a 429, wait before retrying. Finish or cancel earlier requests first. Never retry approval automatically.

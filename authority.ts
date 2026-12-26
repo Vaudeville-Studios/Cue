@@ -2,6 +2,7 @@ import { signingPayload } from "./sdk/src/signing";
 import { createPublicKey, verify } from "node:crypto";
 import type { Database } from "bun:sqlite";
 import { label } from "./protocol";
+export const signatureHeader = /^Cue ([\w-]{86})$/;
 export type Trust = {
   operations?: string;
   management: string;
@@ -53,7 +54,7 @@ export function authority(
     const account = label.parse(h.get("x-account"));
     const nonce = h.get("x-cue-nonce") ?? "";
     const time = h.get("x-cue-issued") ?? "";
-    const sig = h.get("authorization")?.match(/^Cue ([\w-]{86})$/)?.[1];
+    const sig = h.get("authorization")?.match(signatureHeader)?.[1];
     const now = Math.floor(Date.now() / 1000);
     if (
       !sig ||

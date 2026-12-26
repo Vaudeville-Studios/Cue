@@ -21,6 +21,7 @@ export const identity = z.strictObject({ account: label, platform: label });
 export const key = z.string().regex(/^[a-f0-9]{64}$/);
 import { validEngine } from "./catalog";
 
+export const managementBytes = 4096;
 export const offer = z.strictObject({
   code: pairingCode,
   platform: label,

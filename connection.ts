@@ -1,11 +1,12 @@
+import {readJson} from "./sdk/src/response";
 import { openJob } from "./sealed";
 import { fifo } from "./fifo";
 import type { JobAuthorization } from "./job-authorization";
 import type { Snapshot } from "./controls";
 import { localDefaults } from "./desktop-policy";
 import { defaults, effective, KiB, type Budget } from "./limits";
-import type { z } from "zod";
-import { desktopVersion, type saved, command, type Event } from "./protocol";
+import { z } from "zod";
+import { managementBytes, desktopVersion, type saved, command, type Event } from "./protocol";
 import { adapters } from "./engine";
 export type Pair = z.infer<typeof saved>;
 export function connect(
@@ -48,15 +49,9 @@ export function connect(
         redirect: "error",
         signal: AbortSignal.timeout(policy.bindingMs),
       });
-      const binding = await response.json();
-      if (stopped) return;
-      if (
-        response.ok &&
-        binding &&
-        typeof binding === "object" &&
-        "bound" in binding &&
-        binding.bound === false
-      ) {
+      const binding=z.strictObject({bound:z.boolean()}).parse(await readJson(response,managementBytes));
+      if(stopped)return;
+      if (!binding.bound) {
         status("Revoked. Disconnect to clear");
         return;
       }

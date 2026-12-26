@@ -1,7 +1,8 @@
+import { admission, clientAddress, safetyBytes } from "./admission";
 import { enrollment } from "./enrollment";
 import { safety } from "./safety";
 
-import { authority, type Trust } from "./authority";
+import { authority, signatureHeader, type Trust } from "./authority";
 import { policy, counters } from "./policy";
 import { effective, KiB } from "./limits";
 import { Database } from "bun:sqlite";
@@ -51,6 +52,7 @@ export function gateway(
   const peers = new Map<string, Peer>();
   const control = safety(db, !trust.operations, peers, pending);
   const allowed = counters(db);
+  const admit = admission(config.globalPerMinute);
   const authenticate = authority(db, trust, config.signatureSeconds);
   const tick = setInterval(() => {
     for (const [k, v] of pending)
@@ -59,7 +61,7 @@ export function gateway(
   const server = Bun.serve<Connection>({
     port,
     hostname,
-    maxRequestBodySize: bytes * 2,
+    maxRequestBodySize: Math.max(bytes * 2, safetyBytes),
     idleTimeout: config.idleSeconds,
     async fetch(req, s) {
       try {
@@ -77,11 +79,11 @@ export function gateway(
         const unauthorized = () => fail("Unauthorized", 401);
         if (
           req.headers.has("origin") ||
-          (!bearer && !req.headers.get("authorization")?.startsWith("Cue "))
+          (!bearer &&
+            !signatureHeader.test(req.headers.get("authorization") ?? ""))
         )
           return unauthorized();
-        if (!allowed("all", config.globalPerMinute))
-          return fail("Rate limited", 429);
+
         const pairing = [
           "POST /pair",
           "POST /claim",
@@ -89,16 +91,40 @@ export function gateway(
           "GET /pending",
           "POST /approve",
         ].includes(route);
-        if (pairing && route !== "GET /pending") {
-          const size = Number(req.headers.get("content-length"));
-          if (!Number.isSafeInteger(size) || size <= 0 || size > 4096)
-            return fail("Invalid pairing size", 400);
-        }
-        const signedBody = bearer
-          ? undefined
-          : new TextDecoder("utf8", { fatal: true, ignoreBOM: true }).decode(
-              await req.arrayBuffer(),
-            );
+        const desktopRoute = [
+          "POST /pair",
+          "GET /pending",
+          "POST /approve",
+          "GET /connect",
+          "GET /binding",
+          "POST /renew",
+          "POST /api-key",
+        ].includes(route);
+        const managementRoute = [
+          "POST /claim",
+          "POST /confirm",
+          "POST /devices",
+          "POST /bindings",
+          "GET /devices",
+          "POST /safety",
+        ].includes(route);
+        const models =
+          route === "GET /v1/models" || route === "POST /v1/chat/completions";
+        if (
+          route !== "DELETE /device" &&
+          !(bearer
+            ? desktopRoute || (models && !config.privateMode)
+            : managementRoute || models)
+        )
+          return fail("Unavailable", 403);
+        const source = clientAddress(
+          req,
+          s.requestIP(req)?.address,
+          hostname === "0.0.0.0",
+        );
+        const raw = await admit(req, route, source, !bearer, bytes);
+        if (typeof raw !== "string") return raw;
+        const signedBody = bearer ? undefined : raw;
         const account =
           signedBody === undefined
             ? undefined
@@ -132,15 +158,16 @@ export function gateway(
         const device = byToken.get(token, platform);
         const scope = config.privateMode ? null : byApi.get(token, platform);
         const denied = () => fail("Unavailable", 403);
+        const trusted = account ?? device?.account ?? scope?.account;
+        const quota = trusted ?? (pending.has(token) ? token : undefined);
+        const removing =
+          route === "DELETE /device" || route === "POST /devices";
+        if (trusted && !removing && !allowed("all", config.globalPerMinute))
+          return fail("Rate limited", 429);
         if (
-          !allowed(
-            "account:" +
-              (account ??
-                device?.account ??
-                scope?.account ??
-                (pending.has(token) ? token : "public")),
-            config.requestsPerMinute,
-          )
+          quota &&
+          !removing &&
+          !allowed("account:" + quota, config.requestsPerMinute)
         )
           return fail("Rate limited", 429);
         if (!device && !scope && pairing)
@@ -150,7 +177,8 @@ export function gateway(
               route,
               account,
               token,
-              signedBody,
+              raw,
+              source,
               control,
               allowed,
             )) ?? denied()
@@ -172,7 +200,7 @@ export function gateway(
         if (device && route === "POST /renew") {
           const { digest } = z
             .strictObject({ digest: key })
-            .parse(await req.json());
+            .parse(JSON.parse(raw));
           if (
             token === digest ||
             !db
@@ -189,7 +217,7 @@ export function gateway(
           if (config.privateMode) return denied();
           const { digest } = z
             .strictObject({ digest: key.nullable() })
-            .parse(await req.json());
+            .parse(JSON.parse(raw));
           if (!byToken.get(token, platform)) return denied();
           db.run("UPDATE devices SET api=? WHERE id=?", [digest, device.id]);
           for (const job of peers.get(device.id)?.jobs.values() ?? [])
@@ -267,15 +295,8 @@ export function gateway(
             }),
           });
         if (route === "POST /v1/chat/completions") {
-          const raw =
-            signedBody === undefined
-              ? await req.arrayBuffer()
-              : Buffer.from(signedBody);
-          if (raw.byteLength > bytes) return fail("Request too large", 413);
           if (!control.generation) return fail("Paused", 503);
-          const body = chat.parse(
-            JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(raw)),
-          );
+          const body = chat.parse(JSON.parse(raw));
           const target = list.find((d) => body.model.startsWith(d.id + "/"));
           if (
             !target ||
@@ -286,7 +307,7 @@ export function gateway(
           const peer = peers.get(target.id);
           if (!peer?.models.includes(localId(body.model)))
             return fail("Computer or model offline", 503);
-          if (raw.byteLength > peer.limits.requestKiB * KiB)
+          if (Buffer.byteLength(raw) > peer.limits.requestKiB * KiB)
             return fail("Request exceeds computer limit", 413);
           if (!allowed("jobs:" + target.account, config.jobsPerMinute))
             return fail("Generation quota", 429);

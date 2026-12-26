@@ -30,7 +30,7 @@ test("private relay keeps only aliases, blocks app keys and separates Director a
   const post = (path: string, body: object) =>
     fetch(g.url + path, {
       method: "POST",
-      headers: { authorization: "Bearer " + token, "x-cue-version": "preview" },
+      headers: { "content-type":"application/json", authorization: "Bearer " + token, "x-cue-version": "preview" },
       body: JSON.stringify(body),
     });
   const id = crypto.randomUUID(),
@@ -164,7 +164,7 @@ test("an old device survives migration for revocation only", async () => {
   const g = gateway(file, "RoleCall", fixture().trust);
   try {
     const headers = {
-      authorization: "Bearer " + token,
+      "content-type":"application/json", authorization: "Bearer " + token,
       "x-cue-version": "test",
     };
     expect((await fetch(g.url + "/connect", { headers })).status).toBe(403);
@@ -201,7 +201,7 @@ for (const ending of ["withdraw", "private withdrawal", "expiry", "restart"])
       fetch(g.url + path, {
         method: "POST",
         headers: {
-          authorization: "Bearer " + token,
+          "content-type":"application/json", authorization: "Bearer " + token,
           "x-cue-version": "test",
         },
         body: JSON.stringify(body),

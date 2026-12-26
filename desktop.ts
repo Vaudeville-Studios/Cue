@@ -1,3 +1,4 @@
+import {readJson} from "./sdk/src/response";
 import { html } from "./ui/page";
 import { secret } from "./protocol";
 import { localDefaults } from "./desktop-policy";
@@ -30,6 +31,7 @@ export async function desktop(...args: Parameters<typeof cueService>) {
   const server = Bun.serve({
     hostname: "127.0.0.1",
     port,
+    idleTimeout:10,
     maxRequestBodySize: policy.controlKiB * KiB,
     async fetch(req) {
       if (req.headers.get("host") !== server.url.host)
@@ -82,7 +84,7 @@ export async function desktop(...args: Parameters<typeof cueService>) {
       if (busy) return new Response(null, { status: 409 });
       busy = true;
       try {
-        return Response.json(await execute(await req.json()));
+        return Response.json(await execute(await readJson(req,policy.controlKiB*KiB)));
       } catch {
         return Response.json(
           {

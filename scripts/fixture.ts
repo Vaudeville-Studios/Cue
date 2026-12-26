@@ -35,6 +35,7 @@ export function fixture() {
       hash(body ?? ""),
     ]);
     return {
+      "content-type":"application/json",
       "x-account": account,
       "x-cue-issued": time,
       "x-cue-nonce": nonce,

@@ -1,3 +1,5 @@
+import {read,CueError} from "./response.js";
+export {CueError};
 import { createPrivateKey, randomUUID, sign } from "node:crypto";
 import { z } from "zod";
 import {
@@ -18,15 +20,6 @@ export interface Options {
   privateKey: string;
   maxResponseKiB?: number;
   transport?: (url: string, init: RequestInit) => Promise<Response>;
-}
-export class CueError extends Error {
-  constructor(
-    readonly status: number,
-    message: string,
-  ) {
-    super(message);
-    this.name = "CueError";
-  }
 }
 const claimed = z.strictObject({
   id: z.uuid(),
@@ -96,25 +89,6 @@ function decode<T>(schema: z.ZodType<T>, text: string): T {
     return schema.parse(JSON.parse(text));
   } catch {
     throw new CueError(502, "Invalid Cue response");
-  }
-}
-async function* read(response: Response, max: number) {
-  if (!response.body) throw new CueError(502, "Empty Cue response");
-  const reader = response.body.getReader(),
-    decoder = new TextDecoder("utf8", { fatal: true });
-  let bytes = 0;
-  try {
-    while (true) {
-      const { value, done } = await reader.read();
-      if (done) break;
-      if ((bytes += value.length) > max)
-        throw new CueError(502, "Cue response limit exceeded");
-      yield decoder.decode(value, { stream: true });
-    }
-    yield decoder.decode();
-  } finally {
-    await reader.cancel().catch(() => {});
-    reader.releaseLock();
   }
 }
 function client(config: Options) {
