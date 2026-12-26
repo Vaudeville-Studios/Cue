@@ -1,22 +1,67 @@
-# Security and privacy
+# Cue security and privacy
 
-Report issues privately to the maintainer or use private vulnerability reporting when enabled. Include version, OS and a synthetic reproduction. Exclude tokens, codes, identifiers and chat text.
+**Report a security issue privately** to the maintainer or use GitHub's private vulnerability reporting when enabled. Include the version, operating system and steps using made-up data. Leave out pairing links, codes, keys, identifiers and chat text.
 
-See [the privacy and retention map](../docs/PRIVACY.md). App-key references below apply only to separate interoperability environments. Hosted RoleCall private mode disables them.
+## How a reply reaches your computer
+
+In RoleCall's private mode, your computer opens an outbound connection to the relay. You don't need to open a port on your router. The relay sends requests back over that connection. Cue talks to your model on the same computer.
+
+```text
+Your browser or phone
+        |  HTTPS
+RoleCall servers                         Prepare and store the conversation
+        |  Encrypted request and reply
+Cue relay on Railway                     Routes traffic to the paired computer
+        |  Same encrypted content over a connection opened by Cue
+Cue on your computer                     Checks the request and decrypts it
+        |  Local HTTP on 127.0.0.1
+Your chosen model server                 Reads the prompt and generates a reply
+```
+
+**Who can read the conversation?** RoleCall, Cue and the selected model server handle readable text. The relay sees an account alias, device and model routing IDs, timing, sizes and some request settings. RoleCall and Cue encrypt message text, replies, model labels and your optional computer name across the relay. Your model server may keep logs or use a cloud service. Check its settings before sharing.
+
+## What has to happen before a model can answer?
+
+| Stage | What the system allows |
+| --- | --- |
+| Before pairing | Cue can scan engines you've configured locally. Requesting a code creates a temporary offer. Cue can check its status. No model is shared. |
+| Compare | The signed-in account claims the code once. Both screens show a check derived from the account, device ID and public key. Compare the account and use **Show codes** for an exact match. Cancel if anything differs. |
+| Confirm in RoleCall | **Codes match** records the platform's confirmation for that specific pending request. The computer still has to approve it. |
+| Approve in Cue | Cue checks for the confirmation before allowing local approval. The relay checks again when it saves the pairing. The paired computer starts paused. |
+| Share | You select models and start sharing. Cue accepts signed requests for those selections within the configured limits. The website cannot use this connection to change local settings or choose an arbitrary server. |
+
+The colors help people compare the two screens. The software can require two approvals, but it cannot tell whether you actually compared the values. Only approve requests you started.
+
+## If something looks wrong
+
+- **Unexpected pairing request**. Cancel it. If you already approved it, choose **Disconnect and revoke**.
+- **Stop new work now**. Pause sharing or quit Cue. Hiding the window keeps sharing active. A model server may take time to stop work already in progress.
+- **Lost computer**. Revoke it from [Manage computers in RoleCall](https://rolecallstudios.com/cue). If revocation fails, retry when online. Pausing alone keeps the pairing.
+- **After revocation**. The relay removes the device binding and closes its session. RoleCall can retain a public key until cleanup confirms removal. That key alone cannot authorize generation or decrypt requests. Pairing again requires a fresh comparison.
 
 ## Boundaries
 
-The original build listens for local controls on 127.0.0.1:37641. Fork identifiers use an ephemeral loopback port. POST requires the expected host and a random per-launch capability delivered by URL fragment and held in webview session storage. The origin must match. When WebView2 omits Origin, Cue requires same-origin fetch metadata and the exact local page URL as the referer. Local malware or tools with access to webview storage could obtain this capability. Closing to the tray keeps the service live until pause, revocation or quit. No webview heartbeat is required. An interrupted approval can leave a provisional credential. It permits revocation and cannot start sharing or issue app keys through Cue. The remote socket exposes no control routes. Local engines are trusted. A process on their ports could see prompts. Check cloud execution and disable it in the engine if required.
+See the [privacy and retention map](../docs/PRIVACY.md), [protocol](../docs/PROTOCOL.md) and [deployment guide](../deploy/RAILWAY.md). The following describes the design and its assumptions. Separate interoperability deployments can enable app keys that expose readable messages to the relay. RoleCall private mode disables this feature.
+
+### Desktop controls
+
+The desktop build listens for local controls on 127.0.0.1:37641. Fork identifiers use an ephemeral loopback port. POST requires the expected host and a random per-launch capability delivered by URL fragment and held in webview session storage. The origin must match. When WebView2 omits Origin, Cue requires same-origin fetch metadata and the exact local page URL as the referer. Local malware or tools with access to webview storage could obtain this capability. Closing to the tray keeps the service live until pause, revocation or quit. No webview heartbeat is required. An interrupted approval can leave a provisional credential. It permits revocation and cannot start sharing or issue app keys through Cue. The remote socket exposes no control routes. Local engines are trusted. A process on their ports could see prompts. Check cloud execution and disable it in the engine if required.
+
+### Local storage and startup
 
 Desktop credentials use Bun.secrets. Cue stores a separate versioned file containing model IDs, output limit and engine startup preference under the application data directory. A pairing-specific digest names the file. Each save uses a fresh AES-GCM key in the system vault. An interrupted save can require reselection. Replacing the file alone with an older copy fails authentication. This does not protect against account takeover or restoration of both vault and file. Local revocation removes it. Corrupt or missing settings never grant access. A local Windows sign-in toggle manages only Cue's user Run value and refuses conflicting installations. Neither sign-in nor engine startup is enabled by default.
+
+### Pairing links and signing keys
 
 Only a local pairing action can open the compiled pairing origin. The five-minute code travels in the URL fragment. Treat it as sensitive because browser history, extensions or page scripts could observe it before the page clears it. The user must still confirm the code in the browser and approve the account locally.
 
 RoleCall signs management and generation separately. The relay stores public verification keys and records accepted nonces in SQLite until expiry. A compromised signer can still act across accounts within its role. Keep signing services isolated and rotate their keys with the gateway. Hosted desktops require the pinned generation public key and verify signed jobs independently, with a persistent local replay database. A compromised relay can still withhold revocation, spoof inventory, suppress output or observe metadata. An optional external OpenAI client exposes its bearer to the relay on use. Disable app access locally when unused. Replacing the generation signer also requires a desktop rebuild. The discovery preview has no relay and loopback fixtures can omit the verifier. The device bearer rotates on Start sharing. To replace the encryption identity, revoke and pair again. Overlap signer pins during rollout. Retire old pins with a new build. Replace exposed app keys locally. Revocation deletes the binding and invalidates its keys. Restoring stale backups can restore revoked bindings. Invalidate bindings before resuming service from old snapshots.
 
+### Message privacy and quotas
+
 Native requests encrypt message text and response events between RoleCall servers and the desktop after verification. The relay sees pseudonyms, opaque routes, parameters, lengths, timing and any outer usage metadata. App-key mode exposes plaintext to the relay. RoleCall still assembles and stores conversations. The desktop keeps engine labels, session timestamps, waits, outcomes, durations and rates in memory. Avoid logging authorization, bodies, streams and control URLs. Restrict filesystem access to the database and secrets.
 
-See README for editable local and operator limits. HTTP, claim and job counters use SQLite fixed minute windows. Socket frame counters last for the current connection and minute. Pending enrollments are memory-only. Apply proxy-level connection, bandwidth and abuse controls. Application byte caps do not guarantee bounded transport memory. Aborting a request cannot guarantee immediate GPU shutdown.
+See [local and operator limits](CONTRIBUTING.md#changing-limits). HTTP, claim and job counters use SQLite fixed minute windows. Socket frame counters last for the current connection and minute. Pending enrollments are memory-only. Apply proxy-level connection, bandwidth and abuse controls. Application byte caps do not guarantee bounded transport memory. Aborting a request cannot guarantee immediate GPU shutdown.
 
 ## Evidence and release gates
 
@@ -41,7 +86,7 @@ The Electrobun window requests sandbox mode. The native host runs with user priv
 
 Read the [terminal operator guide](../docs/terminal.md) before leaving a shared computer unattended. The CLI requires a local interactive terminal and never opens the desktop web listener. The same operating-system account controls both the terminal and its secrets. Treat SSH access, terminal recording and multiplexer attachment as access to that computer. Keep the account private. A detached session can keep sharing until someone pauses it or revokes the device. A terminated session starts no replacement process.
 
-## Two-step pairing enforcement
+## Approval records and older devices
 
 A claim is ephemeral. Only the authenticated management service can confirm the same pending account, ID and key. Cue polls for that receipt before accepting a separate local approval. The relay checks again at commit. Users must still compare the values. A click cannot prove visual inspection. Prior device records lack approval provenance and are restricted to removal. Never roll back to a relay that ignores this restriction.
 

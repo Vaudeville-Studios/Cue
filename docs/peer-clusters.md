@@ -8,7 +8,7 @@ GPUStack uses a [worker token to join a server](https://docs.gpustack.ai/latest/
 
 Cue separates desktop enrollment in [src/relay/gateway.ts](../src/relay/gateway.ts) from signed platform jobs in [src/desktop/job-authorization.ts](../src/desktop/job-authorization.ts). The desktop checks the approved model list again in [src/desktop/connection.ts](../src/desktop/connection.ts). That list applies to the device. A separate interoperability app key covers future selections too and remains valid until replaced or revoked.
 
-Keep `privateMode` enabled for RoleCall. This disables app keys. If another deployment needs individual client grants, device sharing alone cannot enforce per-key expiry or model restrictions. See [app key scope](../README.md#integrating-another-site).
+Keep `privateMode` enabled for RoleCall. This disables app keys. If another deployment needs individual client grants, device sharing alone cannot enforce per-key expiry or model restrictions. See [app key scope](../.github/CONTRIBUTING.md#integrating-another-site).
 
 ## Petals
 

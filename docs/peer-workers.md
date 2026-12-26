@@ -18,7 +18,7 @@ Cue uses an outbound socket for a smaller set of operations. [Enrollment](PROTOC
 
 The [AI Horde worker template](https://github.com/Haidra-Org/AI-Horde-Worker/blob/main/bridgeData_template.yaml) identifies the worker owner by API key and lets the operator prioritize users and limit parallel work. Its KoboldAI settings bound prompt and output tokens. Priority controls scheduling. Cue needs account isolation even when the worker has spare capacity.
 
-Cue's [relay](../src/relay/relay.ts) and [desktop session](../src/desktop/connection.ts) cap outstanding work, elapsed time and bytes. The desktop also checks requested output tokens. Request KiB cannot predict prompt tokens. Check the engine's context window separately. For a PC that should handle one request at a time without a backlog, set parallel to 1 and queued to 0 in the [model controls](../README.md#changing-limits). Apply connection and bandwidth limits at the public proxy as well.
+Cue's [relay](../src/relay/relay.ts) and [desktop session](../src/desktop/connection.ts) cap outstanding work, elapsed time and bytes. The desktop also checks requested output tokens. Request KiB cannot predict prompt tokens. Check the engine's context window separately. For a PC that should handle one request at a time without a backlog, set parallel to 1 and queued to 0 in the [model controls](../.github/CONTRIBUTING.md#changing-limits). Apply connection and bandwidth limits at the public proxy as well.
 
 ## Unsloth Studio and exposed listeners
 
