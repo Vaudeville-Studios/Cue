@@ -453,3 +453,24 @@ pre {
 @container (max-width:36rem) {
   .model-row {grid-template-columns:minmax(0,1fr)}
 }
+
+.engineTools {
+  display: flex;
+  gap: var(--space);
+}
+.engineTools button {
+  width: 2.25rem;
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+}
+.engineTools button:disabled {
+  opacity: 0.6;
+}
+#deleteEngineTarget { overflow-wrap: anywhere; }
+@container (max-width: 32rem) {
+  #engines .row { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+  #engines .engineTools { grid-column: 2; grid-row: 1 / 3; }
+  #engines small { grid-column: 1; }
+  #engines .row > button { grid-column: 1 / -1; grid-row: 3; }
+}

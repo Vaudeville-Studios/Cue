@@ -23,9 +23,19 @@ export function readProfile() {
     key: value || undefined,
   };
 }
+type Action = (op: Operation, engine?: Engine) => Promise<void>;
+function confirmRemoval(name: Engine, address: number, act: Action) {
+  const dialog = el("deleteEngineDialog") as HTMLDialogElement;
+  el("deleteEngineTarget").textContent = engineLabel(name) + " / 127.0.0.1:" + address;
+  dialog.returnValue = "";
+  dialog.onclose = () => {
+    if (dialog.returnValue === "remove") void act("remove", name);
+  };
+  dialog.showModal();
+}
 export function renderEngines(
   data: Snapshot,
-  act: (op: Operation, engine?: Engine) => Promise<void>,
+  act: Action,
 ) {
   const container = el("engines");
   container.replaceChildren();
@@ -62,6 +72,24 @@ export function renderEngines(
       button.onclick = () => void act("launch", name);
       row.append(button);
     }
+    const tools = (el("engineTools") as HTMLTemplateElement).content.cloneNode(true) as DocumentFragment;
+    for (const button of tools.querySelectorAll("button")) {
+      const action = button.dataset.action;
+      const title = action + " " + engineLabel(name);
+      button.setAttribute("aria-label", title);
+      button.disabled = !!data.shared.length;
+      button.title = button.disabled ? "Pause sharing to manage connections" : title;
+      button.onclick = () => {
+        if (action === "Delete") return confirmRemoval(name, address, act);
+        const choices = el("serverChoices") as HTMLSelectElement;
+        choices.value = name;
+        choices.dispatchEvent(new Event("change"));
+        (el("servers") as HTMLDetailsElement).open = true;
+        port.focus();
+        port.select();
+      };
+    }
+    row.append(tools);
     container.append(row);
     if (data.account && !data.unconfirmed) continue;
     const list = document.createElement("ul");
@@ -77,7 +105,7 @@ export function renderEngines(
 }
 export function renderProfiles(
   data: Snapshot,
-  act: (op: Operation, engine?: Engine) => Promise<void>,
+  act: Action,
 ) {
   el("scan").hidden = !data.engines.length;
   el("engineAction").textContent = data.engines.length ? "Manage local engines" : "Add an engine";
@@ -134,5 +162,8 @@ export function renderProfiles(
       el("profileError").textContent = "Another engine already uses this port.";
     else void act("configure");
   };
-  el("removeServer").onclick = () => void act("remove", selected);
+  el("removeServer").onclick = () => {
+    const entry = data.engines.find(row => row.name === selected);
+    if (entry) confirmRemoval(entry.name, entry.port, act);
+  };
 }

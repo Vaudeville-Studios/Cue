@@ -146,7 +146,7 @@ function modelParts(id: string) {
 }
 function render(data: Snapshot) {
   applyAccent(paired(data) ? data.accent : undefined);
-  if (!snapshot || paired(snapshot) !== paired(data) ||
+  if (!snapshot || paired(snapshot) !== paired(data) || !!snapshot.shared.length !== !!data.shared.length ||
       JSON.stringify(snapshot.models) !== JSON.stringify(data.models) ||
       JSON.stringify(snapshot.engines) !== JSON.stringify(data.engines))
     renderEngines(data, act);

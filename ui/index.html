@@ -107,6 +107,12 @@
             <button id="scan">%%icon:Scan%%Scan again</button>
           </div>
           <div class="content">
+            <template id="engineTools">
+              <div class="engineTools">
+                <button type="button" data-action="Edit">%%icon:PenNib%%</button>
+                <button type="button" data-action="Delete">%%icon:Trash%%</button>
+              </div>
+            </template>
             <div id="engines"></div>
             <details id="servers">
               <summary id="engineAction">Add an engine</summary>
@@ -127,7 +133,7 @@
                   <div id="profileError" role="alert"></div>
                   <div class="engineActions">
                     <button id="saveServer" class="primary">Save and scan</button>
-                    <button id="removeServer">Disable engine</button>
+                    <button id="removeServer">Delete connection</button>
                   </div>
                 </div>
                 <details class="scanInfo">
@@ -211,6 +217,15 @@
           </div>
         </section>
       </div>
+      <dialog id="deleteEngineDialog" aria-labelledby="deleteEngineTitle" aria-describedby="deleteEngineWarning">
+        <form method="dialog">
+          <h2 id="deleteEngineTitle">Delete this connection?</h2>
+          <strong id="deleteEngineTarget"></strong>
+          <p id="deleteEngineWarning">Cue will forget this port, its saved API key and model selections. Installed models and your RoleCall pairing stay in place.</p>
+          <div class="row"><button value="cancel" autofocus>Cancel</button>
+          <button class="primary" id="confirmDeleteEngine" value="remove">Delete connection</button></div>
+        </form>
+      </dialog>
       <dialog id="resetDialog" aria-labelledby="resetTitle" aria-describedby="resetWarning">
         <form method="dialog">
           <h2 id="resetTitle">Reset Cue on this computer?</h2>
