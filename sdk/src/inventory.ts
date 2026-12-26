@@ -48,8 +48,23 @@ export async function openInventory(
   );
   return z
     .union([
-      z.strictObject({ nickname: computerName, models }),
-      models.transform((models) => ({ models, nickname: undefined })),
+      z
+        .strictObject({
+          nickname: computerName.optional(),
+          models: models,
+          textRoutes: z.array(models.keyType).optional(),
+        })
+        .refine(
+          ({ models, textRoutes }) =>
+            !textRoutes ||
+            (new Set(textRoutes).size === textRoutes.length &&
+              textRoutes.every((id) => Object.hasOwn(models, id))),
+        ),
+      models.transform((models) => ({
+        models,
+        nickname: undefined,
+        textRoutes: undefined,
+      })),
     ])
     .parse(JSON.parse(Buffer.from(plaintext).toString("utf8")));
 }

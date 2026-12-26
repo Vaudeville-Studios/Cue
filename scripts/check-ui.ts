@@ -283,6 +283,23 @@ try {
   assert(await page.isDisabled("#start"));
   assert.equal(await page.textContent("#start"),"Sharing 1 model");
   await page.unroute(app.url.split("#")[0]);
+  const mode = page.locator(".model-row").filter({has:page.locator("input:checked")});
+  await mode.getByRole("button",{name:"Text"}).click();
+  assert(await choice.isChecked());
+  assert.equal(await page.textContent("#start"),"Apply changes");
+  await page.click("#start");
+  await page.waitForSelector("#start:disabled");
+  await page.getByText("Online", {exact:true}).waitFor();
+  await page.reload();
+  await mode.getByRole("button",{name:"Text",pressed:true}).waitFor();
+  const formats = page.locator(".model-row button");
+  assert(await formats.evaluateAll(buttons => buttons.every(button => {
+    const range = button.ownerDocument.createRange();
+    range.selectNodeContents(button);
+    return range.getClientRects().length === 1 && button.scrollWidth <= button.clientWidth;
+  })));
+  await mode.getByRole("button",{name:"Chat"}).click();
+  await page.click("#advanced summary");
   await page.fill("#limit","32767");
   assert.equal(await page.textContent("#start"),"Apply changes");
   await page.click("#start");
@@ -314,6 +331,9 @@ try {
   await page.waitForSelector("#api:not(:empty)");
   await page.click("#disableKey");
   await page.waitForSelector("#disableKey", { state: "hidden" });
+  await mode.getByRole("button",{name:"Text"}).click();
+  await page.click("#start");
+  await page.getByText("Online",{exact:true}).waitFor();
   await page.click("#engineStartup");
   await page.waitForSelector('#engineStartup[aria-pressed="true"]');
   await page.click("#pause");
@@ -325,6 +345,12 @@ try {
   await page.getByText("Paused", { exact: true }).waitFor();
   await page.getByText("Ollama / Models available").waitFor();
   assert(running);
+  running=false;
+  await page.click("#scan");
+  await page.waitForSelector("#models input:checked",{state:"detached"});
+  running=true;
+  await page.click("#scan");
+  await mode.getByRole("button",{name:"Text",pressed:true}).waitFor({timeout:3000});
   assert.equal(await page.inputValue("#nickname"), "Writing PC");
   await page.fill("#nickname", "");
   await page.click("#rename");

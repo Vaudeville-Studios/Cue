@@ -417,3 +417,39 @@ pre {
 #comparison {padding:var(--gap);background:var(--canvas)}
 #comparison code {font:700 1rem var(--data);overflow-wrap:anywhere;user-select:text}
 #groups {letter-spacing:0.06em}
+
+.model-row {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) 9rem;
+  background:var(--raised);
+  align-items:stretch;
+}
+.model-row [role="group"] {
+  display:flex;
+  gap:2px;
+  padding:0.4rem;
+  align-self:center;
+  background:var(--canvas);
+}
+.model-row button[aria-pressed]::before {display:none}
+.model-row button[aria-pressed]:not([hidden]) {
+  flex:1 0 4rem;
+  min-width:4rem;
+  white-space:nowrap;
+  justify-content:center;
+  min-height:2rem;
+  padding:0.35rem 0.55rem;
+  font-size:0.8125rem;
+}
+.model-row button[aria-pressed="true"] {
+  background:var(--brand);
+  color:var(--action-ink);
+  border-color:var(--brand);
+  font-weight:800;
+  text-decoration:underline;
+  text-underline-offset:0.2em;
+}
+#models label {align-items:center; overflow-wrap:anywhere}
+@container (max-width:36rem) {
+  .model-row {grid-template-columns:minmax(0,1fr)}
+}

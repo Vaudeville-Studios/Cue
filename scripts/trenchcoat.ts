@@ -1,5 +1,12 @@
+import { z } from "zod";
 import { chat } from "../protocol";
 import { defaults, KiB } from "../limits";
+
+const completion = chat.omit({ messages: true }).extend({
+  prompt: z.string().min(1),
+  stop: z.array(z.string().min(1)).max(4),
+  stream: z.literal(true),
+});
 
 // Synthetic engine only. Never log or echo user input.
 export function trenchcoat(rehearsal = true) {
@@ -18,14 +25,23 @@ export function trenchcoat(rehearsal = true) {
           object: "list",
           data: [{ id: model, object: "model", owned_by: "Cue test fixture" }],
         });
-      if (req.method !== "POST" || url.pathname !== "/v1/chat/completions")
+      const raw = url.pathname === "/v1/completions";
+      if (
+        req.method !== "POST" ||
+        (!raw && url.pathname !== "/v1/chat/completions")
+      )
         return new Response(null, { status: 404 });
-      const input = chat.safeParse(await req.json().catch(() => null));
+      const input = (raw ? completion : chat).safeParse(
+        await req.json().catch(() => null),
+      );
       if (!input.success || input.data.model !== model)
         return new Response(null, { status: 400 });
       counts.calls++;
-      const { messages, stream } = input.data;
-      const hold = messages.at(-1)?.content.trim() === "wait";
+      const { stream } = input.data;
+      const hold =
+        "prompt" in input.data
+          ? input.data.prompt.endsWith("User: wait\nAssistant:")
+          : input.data.messages.at(-1)?.content.trim() === "wait";
       const words = rehearsal
         ? [
             "Astra adjusts ",
@@ -51,11 +67,13 @@ export function trenchcoat(rehearsal = true) {
           "data: " +
             JSON.stringify({
               model,
-              object: "chat.completion.chunk",
+              object: raw ? "text_completion" : "chat.completion.chunk",
               choices: [
                 {
                   index: 0,
-                  delta: content ? { content } : {},
+                  ...(raw
+                    ? { text: content ?? "" }
+                    : { delta: content ? { content } : {} }),
                   finish_reason: content ? null : "stop",
                 },
               ],

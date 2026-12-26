@@ -26,6 +26,7 @@ export function connect(
   policy = localDefaults,
   authorization?: JobAuthorization,
   hidden?: Awaited<ReturnType<typeof import("./private-inventory").hideModels>>,
+  textModels: string[] = [],
 ) {
   if (url.startsWith("https:") && !authorization)
     throw Error("Missing desktop verifier");
@@ -211,6 +212,8 @@ export function connect(
             job.signal,
             sealed ? async (text) => write(await sealed.seal({ text })) : write,
             limits.responseKiB,
+            textModels.includes(resolved) ? "text" : "chat",
+            limits.requestKiB,
           );
           job.signal.throwIfAborted();
           const elapsed = Date.now() - started;

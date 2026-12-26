@@ -11,6 +11,7 @@ import {
 } from "./protocol";
 export const selection = z.strictObject({
   models: inventory.min(1),
+  textModels: inventory.optional(),
   limit: outputLimit,
   limits: defaultBudget,
 });
@@ -75,6 +76,7 @@ export type Snapshot = {
   trayAvailable: boolean;
   browserPairing: boolean;
   remembered: string[];
+  textModels?: string[];
   preferenceWarning: string;
   appCleanup?: boolean;
   appEnabled: boolean;

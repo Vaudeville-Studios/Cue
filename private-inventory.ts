@@ -14,7 +14,12 @@ export function inventoryPin(encoded: string) {
     throw Error("Expected a P-256 inventory pin");
   return pin;
 }
-export async function hideModels(pair: Pair, models: string[], pin: string) {
+export async function hideModels(
+  pair: Pair,
+  models: string[],
+  pin: string,
+  textModels: string[] = [],
+) {
   if (!pair.privateKey || !pair.deviceId) throw Error("Pair again");
   const key = inventoryKeys(
     createPrivateKey(pair.privateKey),
@@ -24,16 +29,26 @@ export async function hideModels(pair: Pair, models: string[], pin: string) {
   const routing = key("routes");
   const routes = new Map(
     models.map((model) => [
-      "private/" + createHmac("sha256", routing).update(model).digest("hex"),
+      "private/" +
+        createHmac("sha256", routing)
+          .update(textModels.includes(model) ? "text\0" + model : model)
+          .digest("hex"),
       model,
     ]),
   );
   const modelsByRoute = Object.fromEntries(routes);
+  const textRoutes = [...routes]
+    .filter(([, model]) => textModels.includes(model))
+    .map(([route]) => route);
   const labels = await new CompactEncrypt(
     Buffer.from(
       JSON.stringify(
-        pair.nickname
-          ? { nickname: pair.nickname, models: modelsByRoute }
+        pair.nickname || textRoutes.length
+          ? {
+              nickname: pair.nickname,
+              models: modelsByRoute,
+              textRoutes: textRoutes.length ? textRoutes : undefined,
+            }
           : modelsByRoute,
       ),
     ),

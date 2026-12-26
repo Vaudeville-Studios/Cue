@@ -228,6 +228,7 @@ export function terminal(
       await service.execute({
         op: "start",
         models,
+        textModels: s.textModels?.filter(m=>models.includes(m)),
         limit,
         limits,
         pauseRevision: s.pauseRevision,

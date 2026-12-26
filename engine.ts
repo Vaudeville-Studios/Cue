@@ -1,3 +1,4 @@
+import { completionBody, transcriptWriter } from "./text-completion";
 import { localDefaults } from "./desktop-policy";
 import { defaults, KiB } from "./limits";
 import { direct, type EngineRequest, type EngineResponse } from "./loopback";
@@ -21,6 +22,7 @@ const event = z.object({
     .array(
       z.object({
         index: z.literal(0).optional(),
+        text: z.string().nullish(),
         delta: z
           .object({
             content: z.string().nullish(),
@@ -64,7 +66,7 @@ export function adapters(
   const local = profiles();
   function call(
     engine: Engine,
-    path: "/models" | "/chat/completions",
+    path: "/models" | "/chat/completions" | "/completions",
     init: RequestInit,
   ) {
     const { port, key } = local.lookup(engine);
@@ -151,19 +153,26 @@ export function adapters(
     signal: AbortSignal,
     write: (text: string) => Promise<void>,
     maxKiB = defaults.responseKiB,
+    mode: "chat" | "text" = "chat",
+    requestKiB = defaults.requestKiB,
   ) {
     body = chat.parse(body);
     const engine = model.parse(body.model).split("/")[0] as Engine;
-    const res = await call(engine, "/chat/completions", {
+    const raw = mode === "text";
+    const payload = JSON.stringify({
+      ...(raw ? completionBody(body) : body),
+      model: localId(body.model),
+      stream: true,
+      stream_options: { include_usage: true },
+    });
+    if (Buffer.byteLength(payload) > requestKiB * KiB)
+      throw Error("Request too large");
+    const output = raw ? transcriptWriter(write) : undefined;
+    const res = await call(engine, raw ? "/completions" : "/chat/completions", {
       method: "POST",
       signal,
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        ...body,
-        model: localId(body.model),
-        stream: true,
-        stream_options: { include_usage: true },
-      }),
+      body: payload,
     });
     let reason: z.infer<typeof finish> | undefined,
       stats: z.infer<typeof usage> | undefined;
@@ -183,14 +192,21 @@ export function adapters(
         const choice = frame.choices[0];
         if (!choice) continue;
         if (reason) throw Error("Unexpected choice after finish");
-        text += choice.delta?.content ?? "";
+        if (
+          raw
+            ? choice.delta != null || choice.text == null
+            : choice.text != null
+        )
+          throw Error("Unexpected completion format");
+        text += raw ? choice.text! : (choice.delta?.content ?? "");
         if (choice.finish_reason) reason = choice.finish_reason;
       }
-      if (text) await write(text);
+      if (text) await (output ?? write)(text);
       if (done) break;
     }
     signal.throwIfAborted();
     if (!reason) throw Error("Incomplete generation");
+    if (output) await output("", true);
     return { reason, usage: stats };
   }
   return { discover, generate, local };

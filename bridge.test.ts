@@ -185,7 +185,29 @@ async function exercise(privateMode: boolean) {
       const owner = "a".repeat(64),
         other = "b".repeat(64);
       const { model } = await enroll(owner);
-      await enroll(other);
+      const second = await enroll(other);
+      const settings = {
+        models: ["ollama/fixture"],
+        limits: defaults,
+        limit: 512,
+        pauseRevision: (await second.local("status")).pauseRevision,
+      };
+      await second.local("start", {...settings,textModels:["lmstudio/fixture"]},400);
+      await second.local("start", {...settings,textModels:settings.models});
+      for(let i=0;i<100;i++){
+        const [row]=await admin.models(other);
+        if(row && row.id!==second.model)break;
+        await Bun.sleep(20);
+      }
+      const [text]=await admin.models(other);
+      expect(text.id).not.toBe(second.model);
+      const [textDevice]=await admin.devices(other);
+      const inventory=await openInventory(textDevice.id,textDevice.labels!,
+        keys.privateKey.export({type:"pkcs8",format:"der"}).toString("base64"),pins.get(textDevice.id)!);
+      expect(inventory.textRoutes).toEqual([text.id.slice(37)]);
+      const messages=[{role:"user" as const,content:"test"}];
+      await expect(worker.complete(other,{model:second.model,messages,max_tokens:512})).rejects.toMatchObject({status:503});
+      expect((await worker.complete(other,{model:text.id,messages,max_tokens:512})).choices[0].message.content).toBe("hello");
       const [device] = await admin.devices(owner);
       expect(model).toContain("/private/");
       expect(JSON.stringify(device)).not.toContain("fixture");

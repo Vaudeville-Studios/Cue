@@ -1,3 +1,4 @@
+import {modelRow,textSelection} from "./model-mode";
 import { headline, showComparison, type Account } from "./verification";
 import { bindCaption } from "./caption";
 import { renderComputer, nickname } from "./computer";
@@ -18,8 +19,6 @@ import {
   fields,
   pairingMinutes,
 } from "../limits";
-
-
 const appName = el("appName").textContent!;
 const limit = document.querySelector<HTMLInputElement>("#limit")!;
 const input = (key: keyof typeof defaults) =>
@@ -52,7 +51,7 @@ function selection() {
 function validate() {
   document.querySelector<HTMLButtonElement>("#update")!.disabled = snapshot?.downloading !== false;
   el("updateStatus").textContent = snapshot?.updateStatus ?? "";
-  const count = selection().length;
+  const selected = selection(), count = selected.length;
   const local = limits();
   const remote = snapshot?.relayLimits;
   const active = remote ? effective(local, remote) : local;
@@ -88,7 +87,8 @@ function validate() {
             ? "Enter a positive whole number for every limit."
             : "";
   const shared = snapshot?.shared ?? [];
-  const changed = !shared.length || count !== shared.length || selection().some(m=>!shared.includes(m)) ||
+  const text = textSelection();
+  const changed = shared.some(m=>text.includes(m)!==(snapshot?.textModels??[]).includes(m)) || !shared.length || count !== shared.length || selected.some(m=>!shared.includes(m)) ||
     limit.valueAsNumber !== snapshot?.limit || budgetKeys.some(k=>local[k]!==snapshot?.limits[k]);
   const online = snapshot?.state==="Online" || snapshot?.state==="Generating";
   start.disabled = applying || !!hint || !changed;
@@ -114,6 +114,9 @@ function list(data: Snapshot, reset: boolean) {
     for (const key of budgetKeys) input(key).value = String(data.limits[key]);
   if (reset) limit.value = String(data.limit);
   const models = el("models");
+  const modes = new Set(data.textModels);
+  if (!reset) for (const box of models.querySelectorAll<HTMLInputElement>("input[data-mode]"))
+    box.dataset.mode==="text" ? modes.add(box.value) : modes.delete(box.value);
   models.replaceChildren();
   if (!paired(data)) return;
   for (const name of data.models) {
@@ -130,7 +133,7 @@ function list(data: Snapshot, reset: boolean) {
       .filter(Boolean)
       .join(" / ");
     row.append(box, label, badge);
-    models.append(row);
+    models.append(modelRow(row,box,modes.has(name),validate));
   }
   if (!data.models.length)
     models.textContent =
@@ -364,7 +367,7 @@ async function act(
         case "start":
           return {
             pauseRevision,
-            models: selection(),
+            models: selection(), textModels:textSelection(),
             limits: limits(),
             limit: limit.valueAsNumber,
           };

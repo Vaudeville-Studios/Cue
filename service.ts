@@ -75,7 +75,7 @@ export async function cueService(
   const restored = await localChoices()?.read();
   let engineStartup = restored?.engineStartup ?? false;
   let firstScan = true;
-  let remembered = restored?.models ?? [],
+  let remembered = restored?.models ?? [], textModels = restored?.textModels ?? [],
     preferenceWarning =
       pair?.preferenceKey && !restored
         ? "Saved settings could not be verified. Select your models again and check your limits."
@@ -145,7 +145,7 @@ export async function cueService(
       trayAvailable:
         typeof trayAvailable === "function" ? trayAvailable() : trayAvailable,
       browserPairing: !!openPairing,
-      remembered,
+      remembered, textModels,
       preferenceWarning,
       appEnabled: !!pair?.appHash,
       privateMode: !!inventoryPin,
@@ -229,15 +229,16 @@ export async function cueService(
         if (shared.length) throw Error("Pause sharing first");
         const name = a.op === "configure" ? a.profile.engine : a.engine;
         const remaining = remembered.filter((id) => !id.startsWith(name + "/"));
+        const remainingText = textModels.filter(m=>remaining.includes(m));
         const prefs = localChoices();
         if (remaining.length)
-          await prefs?.write({ models: remaining, limit, limits }, false);
+          await prefs?.write({ models: remaining, textModels: remainingText, limit, limits }, false);
         else await prefs?.clear();
         await engine.local.update(
           name,
           a.op === "configure" ? a.profile : undefined,
         );
-        remembered = remaining;
+        remembered = remaining; textModels = remainingText;
         engineStartup = false;
         await scan();
         break;
@@ -246,7 +247,7 @@ export async function cueService(
         const choices = localChoices();
         if (!launcher || !choices || !remembered.length)
           throw Error("Unavailable");
-        await choices.write({ models: remembered, limit, limits }, a.enabled);
+        await choices.write({ models: remembered, textModels, limit, limits }, a.enabled);
         engineStartup = a.enabled;
         break;
       }
@@ -381,6 +382,7 @@ export async function cueService(
           pair.unconfirmed ||
           (authorization && !pair.deviceId) ||
           (url.startsWith("https:") && !pair.privateKey) ||
+          a.textModels?.some(m=>!a.models.includes(m)) ||
           a.models.length > a.limits.maxModels ||
           !a.models.every((m) => models.includes(m))
         )
@@ -388,12 +390,12 @@ export async function cueService(
         pause();
         const paused = pauseRevision;
         const hidden = inventoryPin
-          ? await hideModels(pair, a.models, inventoryPin)
+          ? await hideModels(pair, a.models, inventoryPin, a.textModels)
           : undefined;
         await renew(pair, vault, api);
         if (closed || paused !== pauseRevision)
           throw Error("Sharing cancelled");
-        shared = a.models;
+        shared = a.models; textModels = a.textModels ?? [];
         limit = a.limit;
         limits = a.limits;
         if (shared.some((model) => !remembered.includes(model)))
@@ -401,7 +403,7 @@ export async function cueService(
         remembered = shared;
         try {
           await localChoices()?.write(
-            { models: shared, limit, limits },
+            { models: shared, textModels, limit, limits },
             engineStartup,
           );
           preferenceWarning = "";
@@ -438,7 +440,7 @@ export async function cueService(
           },
           policy,
           authorization,
-          hidden,
+          hidden, textModels,
         );
         break;
       case "pause":
@@ -478,7 +480,7 @@ export async function cueService(
         }
         await vault.store(null);
         engineStartup = false;
-        remembered = [];
+        remembered = []; textModels = [];
         limit = defaultOutput;
         limits = defaults;
         pair = keys = undefined;
