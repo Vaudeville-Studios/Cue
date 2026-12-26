@@ -1,0 +1,118 @@
+#activity {
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+  display: block;
+}
+#activity .row {
+  padding: var(--gap) var(--inset);
+  border-bottom: var(--frame);
+}
+#session,
+#activity th {
+  font: 700 0.78rem var(--body);
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+#session {
+  color: var(--muted);
+}
+.ledger {
+  max-height: 17rem;
+  overflow: auto;
+  background: var(--canvas);
+}
+#activity table {
+  border-collapse: collapse;
+  width: 100%;
+  font: 0.875rem var(--body);
+  font-variant-numeric: tabular-nums;
+}
+#activity :is(td, th) {
+  padding: 0.8rem var(--inset);
+  text-align: left;
+}
+#activity th {
+  background: var(--raised);
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  color: var(--muted);
+}
+#activity :is(td, th):last-child {
+  text-align: right;
+}
+#activity :is(td, th):first-child {
+  width: 22%;
+}
+#activity tr + tr {
+  border-top: 1px solid var(--raised);
+}
+#activity [data-result] {
+  display: inline-flex;
+  gap: var(--space);
+  align-items: center;
+  font: 600 0.875rem var(--body);
+  color: var(--highlight);
+}
+#activity [data-result]::before {
+  content: "";
+  width: 1rem;
+  height: 1rem;
+  flex: none;
+  background: currentColor;
+  clip-path: polygon(
+    0 18%,
+    18% 0,
+    50% 32%,
+    82% 0,
+    100% 18%,
+    68% 50%,
+    100% 82%,
+    82% 100%,
+    50% 68%,
+    18% 100%,
+    0 82%,
+    32% 50%
+  );
+}
+#activity [data-result="Completed"] {
+  color: var(--live);
+}
+#activity [data-result="Completed"]::before {
+  background: currentColor;
+  clip-path: polygon(0 48%, 16% 32%, 40% 55%, 85% 7%, 100% 22%, 40% 92%);
+}
+#activity [data-result="Engine failed"] {
+  color: var(--accent);
+}
+#activity .privacy,
+#idle {
+  padding: 0.75rem var(--inset);
+  font-size: 0.82rem;
+}
+#workload{padding:var(--space) var(--inset);color:var(--muted)}
+#workload:empty{display:none}
+#activity td{overflow-wrap:anywhere}
+#idle {
+  text-align: center;
+  padding-block: var(--inset);
+}
+#activity .privacy {
+  border-top: var(--frame);
+}
+@container (max-width:32rem) {
+  #activity :is(td, th) {
+    padding: 0.75rem 0.45rem;
+    letter-spacing: normal;
+    font-size: 0.8rem;
+  }
+  #activity [data-result] {
+    font-size: 0.82rem;
+    gap: 0.3rem;
+  }
+  #activity [data-result]::before {
+    width: 0.75rem;
+    height: 0.75rem;
+  }
+}

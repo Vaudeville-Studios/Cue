@@ -1,0 +1,185 @@
+body {
+  display: grid;
+  grid-template-columns: 12rem minmax(0, 1fr);
+}
+aside {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  overflow: auto;
+  padding: 1.35rem;
+  border-right: 1px solid var(--raised);
+}
+aside h2 {
+  margin: 0.6rem 0;
+}
+aside p,
+small,
+.rail {
+  font: 0.82rem/1.5 var(--body);
+}
+small {
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+}
+nav small {
+  display: block;
+  margin: 1.2rem 0 0.3rem;
+}
+nav button {
+  display: block;
+  text-align: left;
+  width: 100%;
+  min-height: 2rem;
+  background: transparent;
+  border: 1px solid transparent;
+  box-shadow: none;
+  font-size: 0.9rem;
+  padding: 0.3rem 0.6rem;
+  color: var(--muted);
+}
+button[aria-current="true"] {
+  background: var(--wash);
+  color: var(--paper);
+  border-color: var(--muted);
+}
+.rail {
+  display: flex;
+  gap: 0.45rem;
+  align-items: center;
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--raised);
+  padding: 0.8rem var(--inset);
+}
+.rail button {
+  min-height: 2rem;
+  padding: 0.3rem 0.65rem;
+}
+.rail strong {
+  margin-right: auto;
+  color: var(--highlight);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+#brand,
+#other {
+  margin: var(--inset) auto;
+  max-width: min(60rem, 94%);
+}
+.logos {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  gap: 1rem;
+  width: 100%;
+}
+.logos > * {
+  display: grid;
+  justify-items: center;
+  align-items: center;
+  padding: 1rem;
+  gap: 0.75rem;
+  background: var(--canvas);
+}
+.logos span {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+}
+
+#brand svg {
+  color: var(--paper);
+}
+#mark svg {
+  margin: 0;
+}
+#platform {
+  margin-right: auto;
+}
+#other input {
+  caret-color: var(--muted);
+  font-family: var(--data);
+  letter-spacing: 0.06em;
+  background: var(--canvas);
+  color: var(--paper);
+  padding: 0.65rem;
+  border: 1px solid var(--edge);
+}
+#other input::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+#other article {
+  max-width: 100%;
+  padding: 1rem;
+  background: var(--raised);
+  border-left: 3px solid var(--muted);
+}
+#other article p {
+  margin-top: 0.5rem;
+}
+@media (max-width: 850px) {
+  body {
+    display: block;
+  }
+  aside {
+    position: static;
+    height: auto;
+    padding: 0.7rem;
+  }
+  aside p,
+  aside h2,
+  nav small {
+    display: none;
+  }
+  nav {
+    display: flex;
+    overflow: auto;
+    gap: 0.25rem;
+  }
+  nav button {
+    white-space: nowrap;
+    width: auto;
+  }
+  main {
+    --inset: 0.8rem;
+  }
+}
+#orbitBoard {
+  background: var(--canvas);
+  padding: 1.25rem;
+}
+#orbitBoard h2 {
+  font: 900 1.35rem var(--display);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  margin-bottom: 1rem;
+}
+#orbitBoard .logos {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+}
+.logos button {
+  border-color: var(--seam);
+  padding: 1.35rem 0.6rem;
+  gap: 1rem;
+}
+.logos button[aria-current="true"] {
+  border-color: var(--brand);
+}
+.logos b {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  font: 900 1.14rem var(--display);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.logos strong {
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+.logos button span {
+  border-top: var(--frame);
+  padding-top: 0.85rem;
+  gap: 2rem;
+}

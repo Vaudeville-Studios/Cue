@@ -1,0 +1,97 @@
+import { chat } from "../protocol";
+import { defaults, KiB } from "../limits";
+
+// Synthetic engine only. Never log or echo user input.
+export function trenchcoat(rehearsal = true) {
+  const model = rehearsal ? "astra-in-a-trench-coat" : "fixture";
+  const counts = { calls: 0, cancels: 0 };
+  const server = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    maxRequestBodySize: defaults.requestKiB * KiB,
+    async fetch(req) {
+      const url = new URL(req.url);
+      if (req.headers.has("origin") || url.hostname !== "127.0.0.1")
+        return new Response(null, { status: 403 });
+      if (req.method === "GET" && url.pathname === "/v1/models")
+        return Response.json({
+          object: "list",
+          data: [{ id: model, object: "model", owned_by: "Cue test fixture" }],
+        });
+      if (req.method !== "POST" || url.pathname !== "/v1/chat/completions")
+        return new Response(null, { status: 404 });
+      const input = chat.safeParse(await req.json().catch(() => null));
+      if (!input.success || input.data.model !== model)
+        return new Response(null, { status: 400 });
+      counts.calls++;
+      const { messages, stream } = input.data;
+      const hold = messages.at(-1)?.content.trim() === "wait";
+      const words = rehearsal
+        ? [
+            "Astra adjusts ",
+            "the trench coat. ",
+            '"Local inference? ',
+            'Never heard of her."',
+          ]
+        : ["hello"];
+      if (!stream)
+        return Response.json({
+          model,
+          object: "chat.completion",
+          choices: [
+            {
+              index: 0,
+              message: { role: "assistant", content: words.join("") },
+              finish_reason: "stop",
+            },
+          ],
+        });
+      const encode = (content?: string) =>
+        new TextEncoder().encode(
+          "data: " +
+            JSON.stringify({
+              model,
+              object: "chat.completion.chunk",
+              choices: [
+                {
+                  index: 0,
+                  delta: content ? { content } : {},
+                  finish_reason: content ? null : "stop",
+                },
+              ],
+            }) +
+            "\n\n",
+        );
+      let i = 0;
+      const body = new ReadableStream<Uint8Array>({
+        async pull(out) {
+          if (hold && i > 0) return;
+          if (i < words.length) {
+            if (i && rehearsal) await Bun.sleep(180);
+            if (!req.signal.aborted) out.enqueue(encode(words[i++]));
+            return;
+          }
+          out.enqueue(encode());
+          out.enqueue(new TextEncoder().encode("data: [DONE]\n\n"));
+          out.close();
+        },
+      });
+      req.signal.addEventListener("abort", () => counts.cancels++, {
+        once: true,
+      });
+      return new Response(body, {
+        headers: { "Content-Type": "text/event-stream" },
+      });
+    },
+  });
+  return { server, counts, model };
+}
+if (import.meta.main) {
+  const { server, model } = trenchcoat();
+  console.log(
+    model +
+      " (scripted test engine) at " +
+      server.url.origin +
+      "/v1. Send wait to test cancellation. Ctrl+C stops it.",
+  );
+}

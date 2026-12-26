@@ -2,3 +2,10 @@
 dist/
 *.sqlite*
 .env*
+
+.hutch/
+.cottontail-tmp/
+build/
+artifacts/
+
+.bun-cache/

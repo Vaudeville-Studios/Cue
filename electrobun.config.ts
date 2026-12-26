@@ -1,0 +1,22 @@
+import { version } from "./package.json";
+import { brand } from "./brand";
+export default {
+  app: {
+    name: brand.name,
+    identifier: brand.identifier,
+    version: version.split("-")[0],
+  },
+  build: {
+    bun: { entrypoint: "dist/main.js" },
+    copy: {
+      "dist/cue.png": "views/cue.png",
+      LICENSE: "LICENSE",
+      "branding/fonts/LICENSE.txt": "font-license.txt",
+    },
+    mac: { icons: "dist/app.iconset" },
+    win: { icon: "dist/cue.png" },
+    linux: { icon: "dist/cue.png" },
+  },
+  release: { updateAuthority: "none" },
+  runtime: { exitOnLastWindowClosed: false, rpcTransport: "native" },
+};

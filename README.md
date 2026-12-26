@@ -1,51 +1,110 @@
-﻿# Cue
+# Cue
 
-A Windows companion and a separately hosted relay for using local text models from a cloud application. RoleCall is the first client. Cue connects outward without port forwarding or a tailnet.
+Created by ChiBee at Vaudeville Studios. [Staff live test](docs/live-test.md)
 
-**Engineering preview.** The default build runs discovery only. Pairing needs a platform-configured build and a running relay. Read the [network contract](PROTOCOL.md) and [security notes](SECURITY.md).
+A desktop companion, a [headless terminal app](docs/terminal.md) and a separately hosted relay for using local text models from a cloud application. RoleCall is the first client. Cue is text-only. Image generation and ComfyUI workflows are outside the product scope. Cue connects outward without port forwarding or a tailnet.
+
+**Engineering preview.** The default build runs discovery only. Pairing needs a platform-configured build and a running relay. Review [private mode and deployment isolation](PRIVACY.md), the [network contract](PROTOCOL.md) and [security notes](SECURITY.md).
 
 ## Using a paired build
 
-1. Start the LM Studio server or Ollama with a text model. Check cloud offloading and logging in the engine.
-2. Open Cue.exe and keep the control tab open. Choose **Get pairing code**.
-3. In RoleCall, open Local Models under provider settings or chat configuration. Enter the code and choose **Pair with Cue**. Compare the account ID and platform on both screens. Approve on the PC.
-4. Select models, set the output cap and choose **Share selected models**. Each launch starts paused. Applying changes replaces permissions and stops current work.
-5. Refresh Local Models on any signed-in device, select the model and continue configuring the chat. Keep the PC awake.
-6. Pause to stop serving, cancel one job, or revoke to forget the association. Quit stops the desktop process. Losing contact with the tab for 90 seconds also shuts it down.
+1. Open Cue. It scans LM Studio and Ollama. Cue offers a Start button if it finds a supported local executable and the engine is offline. Otherwise start the engine yourself, load a text model and choose **Scan again**.
+2. Choose **Pair in browser** in a configured build, or choose **Get pairing code** and enter the code under Local Models on another device.
+3. Select **Pair with Cue**. Check the account and compare all four groups of the verification code on both screens. Only select **Codes match** and approve on the PC if they agree. Otherwise cancel and start over. If you had to sign in first, use the manual code if the browser lost it.
+4. Select the models you want to share, choose generation limits and choose **Share selected models**. Applying changes stops any active request. The pairing page checks for that computer's models for up to five minutes.
+5. Select a local model in RoleCall. Keep the PC awake. The app remembers your model choices and limits for this pairing. Each launch starts paused.
+6. Pause to stop serving, cancel one job, or revoke to forget the association. With a tray available, closing the window leaves sharing active. Use **Open Cue** in the tray to return, or **Quit Cue** to stop the desktop process. Without a tray, closing the window exits.
 
-For a trusted OpenAI-compatible client, create an app key on the paired desktop and use the relay origin plus /v1 as its base URL. Copy the key during its 30-second display. It remains valid until replaced or revoked and can use **every model shared by this device**, including future selections.
+### Integrating another site
+
+The native integration encrypts prompts and replies between the platform backend and Cue. RoleCall private mode disables app keys. Only an explicitly separate interoperability deployment can use relay-readable app keys. For basic text chat, use the OpenAI-compatible [inference endpoints](PROTOCOL.md#inference) from a trusted backend. The user must explicitly enable an app key. One key covers all models the desktop shares on that device, including future selections. Replacing it disconnects all clients using the old key. Give users that scope information before asking for a key.
+
+For native account pairing, see [enrollment](PROTOCOL.md#enrollment). The current gateway serves one platform per deployment. A separate site needs its own relay, signing identities and matching desktop configuration. The SDK is available locally from source. There is no shared partner registration service.
+
+### Rehearse without a model
+
+Run `bun --no-env-file scripts/trenchcoat.ts` in this checkout. It prints a temporary loopback port. While sharing is paused, add an Ollama instance named `rehearsal` in **Manage local engines** using that port. Keep your usual engine profile unchanged. Scan and choose **astra-in-a-trench-coat**. No Ollama install, API key, model download or GPU is needed.
+
+Use synthetic text only. The runner returns a scripted line. Send exactly `wait` to get a first chunk and practice stopping generation. The runner does not interpret, log or forward prompts. RoleCall can still store messages when connected. Remove the test profile after use and stop the process with Ctrl+C. A new run picks a new port.
+
+For a self-contained check that needs no account or hosted service, run `bun --no-env-file test ./engine.test.ts ./bridge.test.ts`. Test engines close automatically.
+
+### One list across engines
+
+Open **Manage local engines** while sharing is paused. The two initial checks are LM Studio on port 1234 and Ollama on 11434. Enable llama.cpp, vLLM, MLX LM, LiteLLM, Unsloth Studio, Transformers Serve or LocalAI by selecting a profile and confirming its actual port. A library by itself is insufficient. Run its server with OpenAI-compatible model listing and streaming chat enabled. No folder selection or disk scan is involved. Add another instance with a distinct port and label to use the same engine twice. A port cannot establish the identity of an engine. Check what is listening before saving a key.
+
+**Save and scan** checks the enabled local ports. If prompted to check the key, verify the bearer credential. If the API route is missing, confirm the server exposes /v1/models. For timeouts, wait for the engine to finish starting or adjust discoveryMs. A cached model may load on first use and need more time than a warm request. Check the chat template if a listed model rejects conversations. A blank key clears the saved key. **Disable engine** removes its configuration. Saving changes resets model choices for that engine and disables automatic engine startup. If you see Offline, start the server. For API access errors check the port, key, API path and server logs. If you see an empty list, load a supported text model and scan again. Discovery does not prove streaming compatibility or local-only processing. Proxies and some engines can forward prompts elsewhere.
+
+Pair, select models from any combination of engines, then start sharing. RoleCall gets the selected list. Each request targets one device, engine and model. Pause and refresh your selection to change the shared inventory.
+
+### Optional Windows startup
+
+**Open at Windows sign-in** is off by default in packaged builds. Disable it before uninstalling. After sharing models, you can also enable **Start saved engines when Cue opens**. Cue checks only the engines for that selection at the first scan. Adding a new model resets engine startup to off. Starting an engine does not share any model.
+
+Cue checks for `%LOCALAPPDATA%\Programs\Ollama\ollama.exe` and `%USERPROFILE%\.lmstudio\bin\lms.exe`. It starts only loopback servers. Cue sets OLLAMA_NO_CLOUD=1 for Ollama processes it starts. This affects other clients using that process. Start Ollama separately if you manage its cloud settings yourself. Quitting Cue stops the Ollama process it started. LM Studio manages its own server after the CLI returns. Check engine logging and cloud offloading locally.
+
+For a trusted OpenAI-compatible client in a separate non-private development environment, create an app key on the paired desktop and use the relay origin plus /v1 as its base URL. Copy the key during its 30-second display. Choose Disable app access to invalidate it without unpairing. It remains valid until replaced or revoked and can use **every model shared by this device**, including future selections.
 
 ## Development
 
-Tested with Bun 1.4.2 on Windows.
+Use Bun 1.4.2 and Node 22+ for development. Electrobun 2.0.8 fetches its matching Hutch toolchain on first build and generates the SDK under `.hutch/devkit`. Build once before type checking. The following checks do not launch a desktop window.
 
 ```powershell
 bun install --frozen-lockfile
-bun run check
-bun test
+bunx playwright install chromium --only-shell
+bun run build:dev
+bun run verify:ci
+bun run check:ui
+bun run review
 bun audit
 bun run package
-.\dist\Cue.exe --version
 ```
 
-Give PLATFORM_KEY a fresh 32-byte lowercase hex secret through the server environment. Run `bun gateway.ts` in a protected working directory. The default bind is 127.0.0.1 port 8743. PORT and PLATFORM (default RoleCall) set the port and display name. Use a separate directory, bridge.sqlite database and credential per platform. Keep the platform key out of desktop environments.
+Configure two distinct Ed25519 signing pairs in protected server infrastructure. Set CUE_ORIGIN to the public HTTPS relay origin without a trailing slash. Give the gateway only CUE_MANAGEMENT_PUBLIC and CUE_GENERATION_PUBLIC as base64 SPKI DER. Keep private keys in the respective platform services. See PROTOCOL.md for the request contract. Run `bun gateway.ts` in a protected working directory. The default bind is 127.0.0.1 port 8743. PORT and PLATFORM (default RoleCall) set the port and display name. Configure CUE_OPERATIONS_PUBLIC for independent signed safety commands. Use a separate directory, bridge.sqlite database and credential per platform. Keep signing keys out of desktop environments.
+
+## Changing limits
+
+The desktop model controls set output tokens, simultaneous jobs, FIFO waiting slots, timeout, request and response KiB, and model count per pairing. Apply changes to reconnect. Waiting counts toward the deadline. Activity reports session timing and token rate when usage is available. Installed and loaded states depend on engine metadata. The connected view previews the lower of local and relay settings. Local cancel stops all active generations. Cancelling from a platform stops the corresponding request. Increasing output tokens can also require increasing the engine response budget because it counts streaming metadata.
+
+Cue creates limits.json in its application data directory. Quit before editing. This advanced file controls discovery and control sizes, discovery, launcher (launcherMs), management, binding and handshake timeouts, activity history and the per-connection replay cache. An exhausted cache forces reconnection. Remove the file to regenerate defaults. Invalid settings prevent startup.
+
+Run `bun policy.ts` to print the complete relay defaults. Edit this JSON and pass it as CUE_POLICY when starting the relay. Omitted top-level fields use defaults. Supply all fields of limits together. The operator controls the device, enrollment, socket and per-minute quotas, pairing and signature lifetimes, idle timeout and shared generation ceilings. Set queued to zero to reject work when busy. Other numeric limits require positive integers. Restart to apply. The operator must also coordinate upstream proxy limits. Cryptographic formats, identifier syntax, supported sampling ranges and runtime numeric representation remain protocol constraints.
 
 In a separate shell for loopback development run
 
 ```powershell
-$env:BRIDGE_DEV='1'
 $env:BRIDGE_URL='http://127.0.0.1:8743'
-bun desktop.ts
+bun run dev
 ```
 
-For hosted testing put the relay behind a trusted HTTPS reverse proxy with WebSocket upgrades, streaming without buffering, a timeout above 125 seconds, ingress limits and sanitized logs. Use a single instance with persistent storage. Set BRIDGE_URL to the exact public HTTPS origin without trailing slash in a build shell and run `bun run package`. Only the origin is compiled into Cue. RoleCall independently requires HTTPS.
+For hosted testing put the relay behind a trusted HTTPS reverse proxy with WebSocket upgrades, streaming without buffering, a timeout above 125 seconds, ingress limits and sanitized logs. Use a single instance with persistent storage. Set CUE_INVENTORY_PUBLIC to the platform inventory P-256 SPKI public key as base64 DER. Set CUE_GENERATION_PUBLIC to the same base64 Ed25519 public key used by the gateway. Set BRIDGE_URL to the exact public HTTPS origin without trailing slash in a build shell and run `bun run package`. To enable the browser handoff, also set CUE_PAIRING_ORIGIN to the trusted HTTPS web app origin that serves /cue. The desktop constructs the link from that build setting. No platform private keys belong in the desktop build. RoleCall independently requires HTTPS.
 
-Stage only Cue.exe, Install.ps1 and LICENSE from dist for private testing. Install.ps1 copies the program into the current user's LocalAppData Programs folder and adds a Start Menu shortcut. Quit and revoke before removing the shortcut and installed folder. Copy verification does not authenticate the publisher.
+The Windows canary build produces `artifacts/canary-win-x64-Cue-Setup-canary.zip`. It contains an unsigned installer for private testing. A build without BRIDGE_URL cannot pair. Automatic updates are disabled. Do not distribute the intermediate files in dist. Quit and revoke before uninstalling.
+
+## Review
+
+Open `dist/review/Cue.html` after `bun run review`. The offline preview embeds the desktop controls with sample data. Local engines can be detected before pairing. Model selection appears after desktop approval, and activity appears when sharing begins or session history exists. Panels, controls and switch thumbs use square corners. The Premiere theme uses zinc surfaces, crimson actions and the Vaudeville Cinzel Black font embedded offline (see branding/fonts/LICENSE.txt). The Identity view includes six Orbit studies alongside the original four marks. Select a design and use Try on desktop to compare it in the header. Reprise is the default mark. The build renders it from branding/logo.svg with headless Chromium for the launcher and tray. Activity shows session times, outcomes and durations without prompt text. The tray and RoleCall pages are simulations. No connection or key is created. [Preflight and remaining work](PREFLIGHT.md).
 
 ## Design
 
-Cue follows Hoplight's local administration boundary, device approval and connection state approach. Hoplight's Go sidecar resolves a private tailnet owner and proxies HTTP. Cue runs a restricted outbound protocol directly in Bun. Its control surface uses bundled HTML on loopback. RoleCall's React UI remains a separate client.
+Cue follows Hoplight's local administration boundary, device approval and connection state approach. Hoplight's Go sidecar resolves a private tailnet owner and proxies HTTP. Cue runs a restricted outbound protocol directly in Bun. Electrobun wraps the bundled loopback page in a sandboxed native window. The desktop service owns generation state independently of window visibility. RoleCall's React UI remains a separate client.
 
-Protocol schemas live in protocol.ts. engine.ts owns fixed local adapters. connection.ts manages jobs and sockets. desktop.ts owns the control capability and credential store. gateway.ts owns enrollment and SQLite. relay.ts handles HTTP consumers and backpressure.
+main.ts starts the native process. shell.ts owns close, restore and tray commands. controls.ts describes local actions and snapshots. Protocol schemas live in protocol.ts. engines/*.json defines profiles compiled by catalog-source.ts, profiles.ts owns local configuration and engine.ts owns the loopback adapter. connection.ts manages jobs and sockets. service.ts owns sharing and pairing. desktop.ts serves authenticated local window controls. cli.ts connects a private terminal directly to the same service. vault.ts owns system credential storage. gateway.ts owns enrollment and SQLite. relay.ts handles HTTP consumers and backpressure.
 
 Licensed under [AGPL-3.0-or-later](LICENSE).
+
+## Forking the desktop
+
+Edit branding/brand.json for name, publisher, mark label and a unique reverse-DNS identifier. Replace branding/logo.svg with a self-contained square SVG, change branding/theme.css and supply branding/fonts/Display.ttf with its redistribution license in branding/fonts/LICENSE.txt. Keep the embedded font placeholder. Run `bun run review` and rebuild on the target OS. The same assets drive the header, tray and launcher. The original identifier preserves Cue's credential and startup names and fixed control port. Forks use their own identifier and an ephemeral control port, so multiple instances are possible. Branding never changes the wire protocol or relay trust. Configure your own relay, keys and signing separately.
+
+## Platform integration
+
+See the [server TypeScript SDK](sdk/README.md) for pairing, inventory, revocation, completion and streaming. RoleCall continues to use its independent HTTP implementation. The SDK is a separate AGPL package.
+
+See [native build prerequisites](NATIVE.md). The desktop build targets Windows, macOS and Linux. Only Windows has sign-in registration. On macOS and Linux the launcher checks ~/.lmstudio/bin/lms and either /Applications/Ollama.app/Contents/Resources/ollama or /usr/local/bin/ollama. Other installs can be started manually. An unlocked system credential store is required. The preview workflow builds on each OS. Native operation still requires verification on each target.
+
+See [Contributing](CONTRIBUTING.md) to add a compatible engine or report a problem.
+
+## Manual updates
+
+Use **Check & download update** or enter `update` in the terminal and check `status`. A configured build contacts GitHub only on request. Install the verified ZIP manually. See [release setup and trust limits](docs/updates.md).

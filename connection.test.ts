@@ -1,4 +1,4 @@
-﻿import { test, expect } from "bun:test";
+import { test, expect } from "bun:test";
 import { connect } from "./connection";
 import { secret } from "./protocol";
 
@@ -62,7 +62,6 @@ test("desktop independently checks inventory, deadlines, output cap, session and
     [body.model],
     12,
     {
-      discover: async () => [],
       generate: async (b) => {
         calls.push(b.model);
         return { reason: "stop", usage: undefined };

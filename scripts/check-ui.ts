@@ -1,0 +1,273 @@
+import { brand } from "../brand";
+import {
+  readFileSync,
+  writeFileSync,
+  mkdtempSync,
+  rmSync,
+  readdirSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { chromium, webkit } from "playwright";
+import { defaults, defaultOutput } from "../limits";
+import { desktop } from "../desktop";
+import { gateway } from "../gateway";
+import { fixture } from "./fixture";
+import { adapters } from "../engine";
+import assert from "node:assert/strict";
+const renderer = process.argv.includes("--webkit") ? webkit : chromium;
+const browser = await renderer.launch({ headless: true });
+const key = fixture(),
+  g = gateway(":memory:", "RoleCall", key.trust, 0, {
+    privateMode: false,
+    limits: { ...defaults, parallel: 2 },
+  });
+let running = false,
+  login = false;
+const engine = adapters(
+  Object.assign(
+    async (url: Parameters<typeof fetch>[0]) => {
+      if (!running && String(url).includes(":11434"))
+        throw Object.assign(Error("offline"), { code: "ConnectionRefused" });
+      if (String(url).includes(":8081"))
+        return new Response(null, { status: 401 });
+      return Response.json({ data: [{ id: "test-chat" }] });
+    },
+    {
+      preconnect: fetch.preconnect,
+    },
+  ),
+);
+const preferencesDir = mkdtempSync(join(tmpdir(), "cue-ui-"));
+let value: string | null = null,
+  openedCode = "";
+await engine.local.restore({ load: async () => null, store: async () => {} });
+function launch() {
+  return desktop(
+    g.url,
+    {
+      load: async () => value,
+      store: async (v) => {
+        value = v;
+      },
+    },
+    engine,
+    {
+      preferencesDir,
+      startup: {
+        read: () => login,
+        set: (v) => {
+          login = v;
+        },
+      },
+      launcher: {
+        available: () => true,
+        start: (name) => {
+          assert.equal(name, "ollama");
+          running = true;
+        },
+        close: () => {},
+      },
+      openPairing(code) {
+        openedCode = code;
+        return true;
+      },
+    },
+  );
+}
+let app = await launch();
+try {
+  const page = await browser.newPage({
+    viewport: { width: 1040, height: 900 },
+    reducedMotion: "reduce",
+  });
+  page.setDefaultTimeout(5500);
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto(app.url);
+  await page.getByText("Downloads unavailable in this build.").waitFor();
+  assert.ok(await page.locator("#update").isDisabled());
+  assert.equal(
+    await page.evaluate(
+      "document.fonts.ready.then(()=>[...document.fonts].filter(f=>f.status==='loaded').length)",
+    ),
+    1,
+  );
+  await page.getByRole("button", { name: "Start Ollama" }).click();
+  await page.getByText("Ollama / Models available").waitFor();
+  assert(running);
+  assert.equal(await page.getByRole("checkbox").count(), 0);
+  await page.click("#servers summary");
+  await page.click("#server-llama");
+  await page.fill("#serverPort", "11434");
+  await page.click("#saveServer");
+  await page.getByText("Another engine already uses this port.").waitFor();
+  await page.fill("#serverPort", "8081");
+  await page.fill("#serverKey", "synthetic");
+  await page.click("#saveServer");
+  await page.getByText("llama.cpp / Check the local API key").waitFor();
+  assert.equal(await page.inputValue("#serverKey"), "");
+  await page.click("#servers summary");
+  await page.fill("#serverPort", "8082");
+  await page.click("#saveServer");
+  await page.getByText("llama.cpp / Models available").waitFor();
+  await page.click("#servers summary");
+  await page.click("#addInstance");
+  await page.fill("#instanceId", "second");
+  await page.click("#scan");
+  await page.waitForSelector("#scan:enabled");
+  assert.equal(await page.inputValue("#instanceId"), "second");
+  await page.fill("#serverPort", "8083");
+  await page.click("#saveServer");
+  await page.getByText("llama.cpp / second / Models available").waitFor();
+  await page.click("#servers summary");
+  await page.click('[id="server-llama@second"]');
+  await page.click("#removeServer");
+  await page.waitForSelector("#servers:not([open])");
+  await page.click("#servers summary");
+  await page.click("#server-llama");
+  await page.click("#removeServer");
+  await page.waitForSelector("#servers:not([open])");
+  assert.equal(await page.locator("#engines .row").count(), 2);
+  await page.click("#startup");
+  await page.waitForSelector('#startup[aria-pressed="true"]');
+  assert(login);
+  await page.click("#startup");
+  await page.waitForSelector('#startup[aria-pressed="false"]');
+  assert(!login);
+  await page.click("#pairBrowser");
+  await page.waitForSelector("#code:not(:empty)");
+  const code = (await page.innerText("#code")).split(" / ")[1];
+  assert.equal(openedCode, code);
+  assert.match(code, /^[A-F0-9]{12}$/);
+  const res = await fetch(g.url + "/claim", {
+    method: "POST",
+    headers: key.headers("fixture", "/claim", JSON.stringify({ code })),
+    body: JSON.stringify({ code }),
+  });
+  assert.equal(res.status, 200);
+  await page.waitForSelector("#approve");
+  assert.equal(await page.getByRole("checkbox").count(), 0);
+  await page.click("#approve");
+  await page.waitForSelector("#revoke");
+  assert(await page.isDisabled("#start"));
+  const choice = page.getByRole("checkbox").nth(1);
+  assert.equal(
+    await page.evaluate(
+      "getComputedStyle(document.querySelector('#models input')).appearance",
+    ),
+    "none",
+  );
+  await choice.focus();
+  await page.keyboard.press("Space");
+  assert(await choice.isChecked());
+  await choice.locator("..").click();
+  assert(!(await choice.isChecked()));
+  await choice.check();
+  await page.click("#scan");
+  await page.waitForSelector("#start:enabled");
+  assert(await page.isHidden("#limit"));
+  await page.click("#advanced summary");
+  await page
+    .getByRole("button", { name: "Increase Maximum output tokens" })
+    .click();
+  assert.equal(await page.inputValue("#limit"), String(defaultOutput + 1));
+  await page
+    .getByRole("button", { name: "Decrease Maximum output tokens" })
+    .click();
+  assert.equal(await page.inputValue("#limit"), String(defaultOutput));
+  await page.fill("#limit", "0");
+  assert(await page.isDisabled("#start"));
+  await page.fill("#limit", "32768");
+  await page.fill("#seconds", "600");
+  await page.fill("#parallel", "2");
+  await page.fill("#requestKiB", "2048");
+  await page.click("#start");
+  await page.getByText("Online", { exact: true }).waitFor();
+  await page.getByText(/Generation timeout .*120 .relay limit/).waitFor();
+  await page.getByText(/System tray unavailable/).waitFor();
+  await page.reload();
+  await page.getByText("Online", { exact: true }).waitFor();
+  assert.equal(await page.locator("#limit").inputValue(), "32768");
+  assert.equal(await page.locator("#seconds").inputValue(), "600");
+  assert.equal(await page.locator("#parallel").inputValue(), "2");
+  assert(await page.getByRole("checkbox").nth(1).isChecked());
+  await page.setViewportSize({ width: 345, height: 740 });
+  assert(
+    await page.evaluate<boolean>(
+      "document.documentElement.scrollWidth<=innerWidth",
+    ),
+  );
+  await page.click("#keys summary");
+  await page.click("#rotate");
+  await page.getByRole("dialog").waitFor();
+  await page.keyboard.press("Escape");
+  assert.equal(await page.innerText("#api"), "");
+  await page.click("#rotate");
+  await page.click("#confirmKey");
+  await page.waitForSelector("#api:not(:empty)");
+  await page.click("#disableKey");
+  await page.waitForSelector("#disableKey", { state: "hidden" });
+  await page.click("#engineStartup");
+  await page.waitForSelector('#engineStartup[aria-pressed="true"]');
+  await page.click("#pause");
+  await page.getByText("Paused", { exact: true }).waitFor();
+  app.close();
+  running = false;
+  app = await launch();
+  await page.goto(app.url);
+  await page.getByText("Paused", { exact: true }).waitFor();
+  await page.getByText("Ollama / Models available").waitFor();
+  assert(running);
+  assert(await page.getByRole("checkbox").nth(1).isChecked());
+  assert(!(await page.getByRole("checkbox").first().isChecked()));
+  assert.equal(await page.locator("#limit").inputValue(), "32768");
+  assert.equal(await page.locator("#seconds").inputValue(), "600");
+  assert.equal(await page.locator("#parallel").inputValue(), "2");
+  assert(await page.locator("#pause").isHidden());
+  assert.equal(readdirSync(preferencesDir).length, 1);
+  const file = join(preferencesDir, readdirSync(preferencesDir)[0]);
+  const good = readFileSync(file);
+  app.close();
+  running = false;
+  writeFileSync(
+    file,
+    JSON.stringify({
+      version: 1,
+      models: ["ollama/test-chat"],
+      engineStartup: true,
+      limit: 42,
+      limits: defaults,
+    }),
+  );
+  app = await launch();
+  await page.goto(app.url);
+  await page.getByRole("button", { name: "Start Ollama" }).waitFor();
+  assert.equal(
+    await page.locator("#limit").inputValue(),
+    String(defaultOutput),
+  );
+  assert(!running);
+  assert(!good.toString().includes("test-chat"));
+  assert.match(
+    await page.innerText("#preferences"),
+    /select your models again/i,
+  );
+  await page.click("#revoke");
+  await page.waitForSelector("#pair");
+  assert.equal(readdirSync(preferencesDir).length, 0);
+  assert.equal(await page.getByRole("checkbox").count(), 0);
+  assert.equal(await page.locator("#models input:checked").count(), 0);
+  await page.click("#pair");
+  await page.waitForSelector("#code:not(:empty)");
+  assert.equal(openedCode, code);
+  await page.click("#quit");
+  await page.getByText(`${brand.name} stopped.`).waitFor();
+  assert.deepEqual(errors, []);
+  console.log("Browser pass");
+} finally {
+  app.close();
+  g.stop();
+  rmSync(preferencesDir, { recursive: true, force: true });
+  await browser.close();
+}

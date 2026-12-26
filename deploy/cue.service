@@ -1,0 +1,33 @@
+[Unit]
+Description=Cue relay
+After=network.target
+
+[Service]
+DynamicUser=yes
+StateDirectory=cue
+StateDirectoryMode=0700
+WorkingDirectory=/var/lib/cue
+EnvironmentFile=/etc/cue/relay.env
+ExecStart=/usr/local/bin/bun --no-env-file /opt/cue/gateway.ts
+Restart=on-failure
+UMask=0077
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+RestrictNamespaces=yes
+RestrictAddressFamilies=AF_INET AF_UNIX
+IPAddressDeny=any
+IPAddressAllow=localhost
+LimitCORE=0
+
+[Install]
+WantedBy=multi-user.target

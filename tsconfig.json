@@ -1,6 +1,9 @@
 {
-  "include": ["*.ts"],
+  "include": ["*.ts", "ui/page.ts", "scripts/*.ts", "design/*.ts"],
   "compilerOptions": {
+    "paths": {
+      "electrobun/main/*": ["./.hutch/devkit/api/sdks/main/entries/*"]
+    },
     "strict": true,
     "lib": ["ESNext"],
     "target": "ESNext",

@@ -1,0 +1,186 @@
+import { test, expect } from "bun:test";
+import { trenchcoat } from "./scripts/trenchcoat";
+import { adapters } from "./engine";
+import { chat } from "./protocol";
+function fixture(body: string, status = 200) {
+  return adapters(async () => new Response(body, { status }));
+}
+test("discovery keeps chat candidates and skips explicit remote or embedding entries", async () => {
+  const rows = [
+    { id: "org/chat:4b", status: "loaded" },
+    { id: "x:120b-cloud" },
+    { id: "x:CLOUD" },
+    { id: "y", remote_host: "https://example.invalid" },
+    { id: "z", type: "embedding" },
+  ];
+  const inventory = await fixture(JSON.stringify({ data: rows })).discover(
+    "ollama",
+  );
+  expect(inventory.models).toEqual(["ollama/org/chat:4b"]);
+  expect(inventory.modelStates).toEqual({ "ollama/org/chat:4b": "Loaded" });
+});
+test("discovery distinguishes auth errors from missing API routes", async () => {
+  expect((await fixture("", 401).discover("ollama")).state).toBe("auth");
+  expect((await fixture("", 404).discover("ollama")).state).toBe("route");
+});
+const job = chat.parse({
+  model: "ollama/test",
+  messages: [{ role: "user", content: "hi" }],
+});
+const end = 'data: {"choices":[{"finish_reason":"stop"}]}\r\n\r\n';
+const text = 'data: {"choices":[{"delta":{"content":"ok"}}]}\r\n\r\n';
+test("rejects extra text after finish and multiple choices", async () => {
+  for (const body of [end + text, text + 'data: {"choices":[{},{}]}\n\n' + end])
+    await expect(
+      fixture(body).generate(job, new AbortController().signal, async () => {}),
+    ).rejects.toThrow();
+});
+test("ignores keepalives and accepts a separate usage event", async () => {
+  const usage = { prompt_tokens: 2, completion_tokens: 1, total_tokens: 3 };
+  const result = await fixture(
+    ":ping\n\n" +
+      text +
+      end +
+      "data: " +
+      JSON.stringify({ choices: [], usage }) +
+      "\n\ndata: [DONE]\n\n",
+  ).generate(job, new AbortController().signal, async () => {});
+  expect(result).toEqual({ reason: "stop", usage });
+});
+test("local API keys stay off environment proxies and redirects", async () => {
+  let reached = 0,
+    leaks = 0;
+  const proxy = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    fetch() {
+      leaks++;
+      return new Response("unexpected");
+    },
+  });
+  const server = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    fetch(req) {
+      if (req.headers.get("Authorization") === "Bearer synthetic") reached++;
+      return Response.redirect(proxy.url.href);
+    },
+  });
+  try {
+    const child = Bun.spawn(
+      [
+        process.execPath,
+        "--no-env-file",
+        "-e",
+        `import {adapters} from "./engine";
+ const a=adapters();await a.local.restore({load:async()=>JSON.stringify([{engine:"mlx",port:${server.port},key:"synthetic"}])});
+ console.log((await a.discover("mlx")).state)`,
+      ],
+      {
+        cwd: import.meta.dir,
+        env: { HTTP_PROXY: proxy.url.href, http_proxy: proxy.url.href },
+        stdout: "pipe",
+      },
+    );
+    expect(await child.exited).toBe(0);
+    expect((await child.stdout.text()).trim()).toBe("unavailable");
+    expect({ reached, leaks }).toEqual({ reached: 1, leaks: 0 });
+  } finally {
+    server.stop(true);
+    proxy.stop(true);
+  }
+});
+test("coalesces ready deltas and preserves split UTF-8 without waiting for another read", async () => {
+  const writes: string[] = [];
+  const bytes = new TextEncoder().encode(
+    text + text + text.replace("ok", "\u2605") + end,
+  );
+  const split = bytes.indexOf(0xe2) + 1;
+  const engine = adapters(async () => ({
+    status: 200,
+    body: (async function* () {
+      yield bytes.slice(0, split);
+      expect(writes).toEqual(["okok"]);
+      yield bytes.slice(split);
+    })(),
+  }));
+  await engine.generate(job, new AbortController().signal, async (t) => {
+    writes.push(t);
+  });
+  expect(writes).toEqual(["okok", "\u2605"]);
+});
+test("discovery limits include exact boundary and reject one extra byte", async () => {
+  const { localDefaults } = await import("./desktop-policy");
+  for (const n of [1024, 1025]) {
+    const engine = adapters(
+      async () => new Response('{"data":[{"id":"x"}]}'.padEnd(n)),
+      { ...localDefaults, discoveryKiB: 1 },
+    );
+    expect((await engine.discover("lmstudio")).state).toBe(
+      n === 1024 ? "ready" : "unavailable",
+    );
+  }
+});
+test("a slow local discovery can be cancelled even after headers", async () => {
+  const { localDefaults } = await import("./desktop-policy");
+  const server = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    fetch() {
+      return new Response(
+        new ReadableStream({
+          start(c) {
+            c.enqueue(new TextEncoder().encode("{"));
+          },
+        }),
+      );
+    },
+  });
+  try {
+    const a = adapters(undefined, { ...localDefaults, discoveryMs: 75 });
+    await a.local.restore({
+      load: async () => JSON.stringify([{ engine: "mlx", port: server.port }]),
+      store: async () => {},
+    });
+    expect((await a.discover("mlx")).state).toBe("timeout");
+  } finally {
+    server.stop(true);
+  }
+});
+
+test("rehearsal runner works through a local engine profile without a model", async () => {
+  const { server, model } = trenchcoat();
+  try {
+    const client = adapters();
+    await client.local.restore({
+      load: async () => null,
+      store: async () => {},
+    });
+    await client.local.update("ollama@rehearsal", {
+      engine: "ollama@rehearsal",
+      port: Number(server.url.port),
+    });
+    const discovered = await client.discover("ollama@rehearsal");
+    expect(discovered.models).toEqual(["ollama@rehearsal/" + model]);
+    const pieces: string[] = [];
+    const result = await client.generate(
+      { ...job, model: discovered.models[0]! },
+      new AbortController().signal,
+      async (part) => {
+        pieces.push(part);
+      },
+    );
+    expect(result.reason).toBe("stop");
+    expect(pieces.length).toBeGreaterThan(1);
+    expect(pieces.join("")).toContain("trench coat");
+    const buffered = await fetch(new URL("/v1/chat/completions", server.url), {
+      method: "POST",
+      body: JSON.stringify({ ...job, model, stream: false }),
+    });
+    expect(await buffered.json()).toMatchObject({
+      choices: [{message: {content: pieces.join("")}, finish_reason: "stop"}],
+    });
+  } finally {
+    server.stop(true);
+  }
+});

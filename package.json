@@ -4,14 +4,23 @@
   "license": "AGPL-3.0-or-later",
   "type": "module",
   "scripts": {
-    "check": "tsc --noEmit",
-    "package": "bun build.ts"
+    "check": "tsc --noEmit && tsc -p ui",
+    "review": "bun design/review.ts && node design/check.mjs",
+    "package:cli": "bun --no-env-file scripts/build-cli.ts",
+    "check:ui": "bun scripts/check-ui.ts",
+    "build:dev": "bun build.ts build-only",
+    "verify:ci": "bun run check && bun scripts/verify.ts && bun test --path-ignore-patterns='**/dist/**'",
+    "package": "bun build.ts",
+    "dev": "bun build.ts dev"
   },
   "dependencies": {
+    "jose": "6.3.1",
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@types/bun": "^1.5.0",
+    "@types/bun": "1.4.2",
+    "electrobun": "2.0.8",
+    "playwright": "1.59.1",
     "prettier": "^3.10.3",
     "typescript": "^7.1.2"
   }

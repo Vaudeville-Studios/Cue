@@ -1,0 +1,35 @@
+@font-face {
+  font-family: Cinzel;
+  src: url("data:font/ttf;base64,%%font%%") format("truetype");
+  font-weight: 900;
+  font-display: swap;
+}
+:root {
+  color-scheme: dark;
+  --canvas: #0a0a0b;
+  --surface: #111113;
+  --raised: #19191c;
+  --ink: #000;
+  --paper: #fafafa;
+  --muted: #b4b4bd;
+  --brand: #e11d48;
+  --action-ink: #fff;
+  --accent: #fb7185;
+  --highlight: var(--paper);
+  --edge: #71717a;
+  --wash: #280c14;
+  --seam: #29292e;
+  --live: #4ade80;
+  --footlight: var(--brand);
+  --light: #490b20;
+  --account-edge: #55202e;
+  --account-fill: #1c1015;
+  --body: "Segoe UI Variable", "Segoe UI", sans-serif;
+  --display: Cinzel, Georgia, serif;
+  --data: Consolas, monospace;
+  --space: 0.5rem;
+  --gap: 1rem;
+  --inset: clamp(1rem, 2.2vw, 1.45rem);
+  --frame: 1px solid var(--seam);
+  --quick: 130ms;
+}

@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="author" content="%%publisher%%" />
+    <title>%%name%% | Local models</title>
+    <style>
+      %%styles%%
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>
+          <span id="mark">%%mark%%</span>
+          <span id="appName">%%name%%</span>
+        </h1>
+        <span id="computer"></span><button id="quit">Quit %%name%%</button>
+      </header>
+      <section class="stage">
+        <div class="description">
+          <h2 id="headline">Local models</h2>
+
+          <p id="shared">Checking this computer...</p>
+        </div>
+        <b id="state" role="status">Starting</b>
+        <div class="row">
+          <button id="pause" hidden>Pause sharing</button
+          ><button id="cancel" hidden>Cancel all generations</button>
+        </div>
+      </section>
+      <p id="err" role="alert"></p>
+      <div id="panels" class="panels" data-setup="true">
+        <div class="side">
+          <section>
+            <h2>%%icon:Pair%%<span id="platform">Connect an account</span></h2>
+            <p id="relay"></p>
+            <p id="account" role="status"></p>
+            <div class="pairActions">
+              <button class="primary" id="pairBrowser" hidden>
+                Pair in browser
+              </button>
+              <button id="pair" hidden>Get pairing code</button>
+            </div>
+            <output id="code"></output>
+            <button id="approve" class="primary" hidden>
+              Approve text generation
+            </button>
+            <p>
+              Prompts and replies pass through the platform and relay. Check
+              your engine for cloud offloading before sharing.
+            </p>
+            <button id="revoke" hidden>Disconnect and revoke</button>
+            <details id="keys" hidden>
+              <summary>%%icon:Key%%Other apps</summary>
+              <p>
+                App keys give access to every shared model, including future
+                selections. Only use trusted apps. Replacing or disabling a key
+                stops active requests.
+              </p>
+              <p id="keyWarningState" role="alert" hidden>App access is blocked here. Disable app access again to confirm removal at the relay.</p>
+ <button id="disableKey" hidden>Disable app access</button
+              ><button id="rotate">Create or replace app key</button>
+              <output id="api"></output>
+            </details>
+          </section>
+          <section>
+            <h2>%%icon:Startup%%Startup and sharing</h2>
+            <button id="engineStartup" hidden aria-pressed="false">
+              Start saved engines when %%name%% opens
+            </button>
+            <button id="startup" hidden aria-pressed="false">
+              Open %%name%% at Windows sign-in
+            </button>
+            <p>
+              %%name%% remembers your selected models and limits on this
+              computer. Sharing starts paused.
+              <span id="closing"></span>
+            </p>
+            <button id="update">Check &amp; download update</button>
+            <output id="updateStatus" role="status"></output>
+          </section>
+        </div>
+        <div class="workspace">
+          <section>
+            <div class="row">
+              <h2>%%icon:Models%%<span id="modelTitle">Local engines</span></h2>
+              <button id="scan">%%icon:Scan%%Scan again</button>
+            </div>
+            <div id="engines"></div>
+            <details id="servers">
+              <summary>Manage local engines</summary>
+              <p>
+                Only enabled ports on this computer are checked. No folders are
+                searched. Use a running OpenAI-compatible server. Some engines,
+                including LiteLLM, can forward prompts to the cloud.
+              </p>
+              <div id="serverChoices"></div>
+              <button id="addInstance">Add another instance</button>
+              <label id="instanceLabel" hidden
+                >Instance ID (lowercase letters, numbers, - or _)<input
+                  id="instanceId"
+                  type="text"
+                  autocomplete="off"
+              /></label>
+              <label
+                >Local port<input
+                  id="serverPort"
+                  type="text"
+                  inputmode="numeric"
+              /></label>
+              <label
+                >Local API key (optional)<input
+                  id="serverKey"
+                  type="password"
+                  autocomplete="off"
+              /></label>
+              <p>
+                Keys stay in the system credential store. Saving with a blank
+                key clears the previous key. Changes reset this engine's model
+                selection.
+              </p>
+              <div id="profileError" role="alert"></div>
+              <button id="saveServer" class="primary">Save and scan</button>
+              <button id="removeServer">Disable engine</button>
+            </details>
+            <div id="models" hidden>Looking for running engines...</div>
+            <p id="help" hidden>
+              Only selected models are shared. %%name%% checks streaming on
+              first use.
+            </p>
+            <div id="sharing" hidden>
+              <button id="start" class="primary" disabled>
+                Share selected models
+              </button>
+              <p id="hint"></p>
+              <details id="advanced">
+                <summary>%%icon:Limits%%Generation limits</summary>
+ <p>Requests start in arrival order as slots open. Waiting counts toward the timeout. Cancel stops running and waiting requests.</p>
+                %%inputs%%
+              </details>
+              <p id="effective"></p>
+              <p id="interrupt" hidden>
+                Applying changes stops active generations.
+              </p>
+              <p id="preferences" role="status"></p>
+            </div>
+          </section>
+          <section id="activity" hidden>
+            <div class="row">
+              <h2 id="activity-title">%%icon:Activity%%Recent activity</h2>
+              <span id="session">This session</span>
+            </div>
+            <p id="workload"></p>
+            <div class="ledger">
+              <table aria-labelledby="activity-title" hidden>
+                <thead>
+                  <tr>
+                    <th scope="col">Time</th>
+                    <th scope="col">Outcome</th>
+                    <th scope="col">Duration</th>
+                  </tr>
+                </thead>
+                <tbody id="recent"></tbody>
+              </table>
+              <p id="idle">No requests this session.</p>
+            </div>
+            <p class="privacy">
+              Engine, timing, throughput and outcome only. Cleared when %%name%%
+              quits.
+            </p>
+          </section>
+        </div>
+      </div>
+      <dialog
+        id="keyDialog"
+        aria-labelledby="keyTitle"
+        aria-describedby="keyWarning"
+      >
+        <form method="dialog">
+          <h2 id="keyTitle">Create an app key?</h2>
+          <p id="keyWarning">
+            This stops active requests and replaces any previous key. The relay can read app-key traffic. The new
+            key grants access to every model you share, including future
+            selections.
+          </p>
+          <div class="row">
+            <button value="cancel" autofocus>Cancel</button
+            ><button class="primary" id="confirmKey" value="create">
+              Create key
+            </button>
+          </div>
+        </form>
+      </dialog>
+    </main>
+    <script type="module">
+      %%client%%
+    </script>
+  </body>
+</html>

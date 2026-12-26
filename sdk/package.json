@@ -1,0 +1,28 @@
+{
+  "name": "@cue/sdk",
+  "version": "0.1.0-preview",
+  "description": "Server-side Cue v1 client for text generation and desktop pairing",
+  "license": "AGPL-3.0-or-later",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "prepack": "npm run build"
+  },
+  "dependencies": {
+    "jose": "6.3.1",
+    "zod": "^4.6.7"
+  }
+}

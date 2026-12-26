@@ -1,0 +1,12 @@
+{$CUE_HOST} {
+    @query expression `{http.request.uri.query} != ""`
+    respond @query 400
+    header Cache-Control "no-store"
+    reverse_proxy 127.0.0.1:8743 {
+        header_up -Cookie
+        header_up -Referer
+        header_up -X-Real-IP
+        header_up -X-Forwarded-For
+        header_down -Set-Cookie
+    }
+}

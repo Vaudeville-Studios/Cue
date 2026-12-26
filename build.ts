@@ -1,27 +1,27 @@
-import { origin } from "./protocol";
-import { copyFileSync } from "node:fs";
-const url = process.env.BRIDGE_URL ? origin(process.env.BRIDGE_URL) : "";
+import { trust } from "./scripts/build-trust";
+import { renderIcon } from "./design/render-icon";
+const dev = ["dev", "build-only"].includes(process.argv[2]);
+const define = trust(dev);
+if (!process.env.BRIDGE_URL)
+  console.log("Discovery preview. No platform relay configured.");
+await renderIcon();
+await Bun.build({
+  entrypoints: ["main.ts"],
+  outdir: "dist",
+  target: "bun",
+  external: ["electrobun/*"],
+  define,
+  throw: true,
+});
 const result = Bun.spawnSync(
-  [
-    process.execPath,
-    "build",
-    "desktop.ts",
-    "--compile",
-    "--no-compile-autoload-dotenv",
-    "--no-compile-autoload-bunfig",
-    "--windows-title=Cue",
-    "--windows-version=0.1.0.0",
-    "--define",
-    "RELAY_ORIGIN=" + JSON.stringify(url),
-    "--outfile",
-    "dist/Cue.exe",
-  ],
+  ["bunx", "electrobun", "build", dev ? "--env=dev" : "--env=canary"],
   { stdout: "inherit", stderr: "inherit" },
 );
-if (!result.success) throw Error("Packaging failed");
-for (const file of ["LICENSE", "Install.ps1"])
-  copyFileSync(file, "dist/" + file);
-console.log(
-  url ||
-    "Discovery only. Set BRIDGE_URL to an HTTPS origin before building for a platform.",
-);
+if (!result.success) process.exit(1);
+if (process.argv[2] === "dev")
+  process.exit(
+    await Bun.spawn(["bunx", "electrobun", "run"], {
+      stdout: "inherit",
+      stderr: "inherit",
+    }).exited,
+  );

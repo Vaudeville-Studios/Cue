@@ -1,0 +1,486 @@
+import { engineLabel } from "../catalog";
+import { el } from "./elements";
+import { renderActivity } from "./activity";
+import { renderProfiles, renderEngines, readProfile } from "./engines";
+// Local controls only. Type imports disappear when embedding this module.
+import type { Snapshot, Operation } from "../controls";
+import type { z } from "zod";
+import type { identity, offer, claim as pending } from "../protocol";
+import {
+  budgetKeys,
+  defaults,
+  effective,
+  fields,
+  pairingMinutes,
+} from "../limits";
+type Account = z.infer<typeof identity> & { comparison?: string };
+
+const appName = el("appName").textContent!;
+const limit = document.querySelector<HTMLInputElement>("#limit")!;
+const input = (key: keyof typeof defaults) =>
+  document.querySelector<HTMLInputElement>("#" + key)!;
+function limits() {
+  const values = { ...defaults };
+  for (const key of budgetKeys) values[key] = input(key).valueAsNumber;
+  return values;
+}
+const start = document.querySelector<HTMLButtonElement>("#start")!;
+const auth = location.hash.slice(1) || sessionStorage.getItem("control");
+if (auth) sessionStorage.setItem("control", auth);
+history.replaceState(null, "", "/");
+let minutes: number = pairingMinutes;
+let waiting = false,
+  claim: Account | undefined,
+  snapshot: Snapshot | undefined;
+let queued: (() => void) | undefined;
+let retryUntil = 0;
+let edited = false;
+let busy = false,
+  stopped = false,
+  keyTimer: number | undefined;
+function selection() {
+  return [
+    ...document.querySelectorAll<HTMLInputElement>("#models input:checked"),
+  ].map((box) => box.value);
+}
+function validate() {
+  document.querySelector<HTMLButtonElement>("#update")!.disabled = snapshot?.downloading !== false;
+  el("updateStatus").textContent = snapshot?.updateStatus ?? "";
+  const count = selection().length;
+  const local = limits();
+  const remote = snapshot?.relayLimits;
+  const active = remote ? effective(local, remote) : local;
+  const limited = budgetKeys.filter((k) => remote && local[k] > remote[k]);
+  el("effective").textContent =
+    limited.length && remote
+      ? "Effective after applying / " +
+        limited
+          .map(
+            (k) =>
+              fields[k] +
+              " " +
+              (Number.isFinite(active[k]) ? active[k] : "unset") +
+              (local[k] > remote[k] ? " (relay limit)" : ""),
+          )
+          .join(" / ")
+      : remote
+        ? "Your limits fit this relay."
+        : "Relay limits will appear when connected.";
+  const maxModels = active.maxModels;
+  const hint =
+    !snapshot?.account || snapshot.unconfirmed
+      ? "Connect a platform to share models."
+      : !count
+        ? "Select a model to share."
+        : count > maxModels
+          ? "Select up to " + maxModels + " models."
+          : ![limit, ...budgetKeys.map(input)].every(
+                (field) =>
+                  field.validity.valid &&
+                  Number.isSafeInteger(field.valueAsNumber),
+              )
+            ? "Enter a positive whole number for every limit."
+            : "";
+  el("hint").textContent = hint;
+  start.disabled = !!hint;
+}
+function paired(data: Snapshot) {
+  return !!data.url && !!data.account && !data.unconfirmed;
+}
+function list(data: Snapshot, reset: boolean) {
+  if (reset) edited = false;
+  const checked = edited
+    ? selection()
+    : data.shared.length
+      ? data.shared
+      : data.remembered;
+  if (reset)
+    for (const key of budgetKeys) input(key).value = String(data.limits[key]);
+  if (reset) limit.value = String(data.limit);
+  const models = el("models");
+  models.replaceChildren();
+  if (!paired(data)) {
+    if (!data.url)
+      models.textContent =
+        data.models.map((id) => modelParts(id).join(" / ")).join("\n") ||
+        "Load a text model and scan again.";
+    return;
+  }
+  for (const name of data.models) {
+    const row = document.createElement("label"),
+      box = document.createElement("input");
+    box.type = "checkbox";
+    box.value = name;
+    box.checked = checked.includes(name);
+    const label = document.createElement("span");
+    const [engine, title] = modelParts(name);
+    label.textContent = title;
+    const badge = document.createElement("small");
+    badge.textContent = [engine, data.modelStates?.[name]]
+      .filter(Boolean)
+      .join(" / ");
+    row.append(box, label, badge);
+    models.append(row);
+  }
+  if (!data.models.length)
+    models.textContent =
+      "No local models found. Load a text model and scan again.";
+}
+type EngineName = Snapshot["engines"][number]["name"];
+function modelParts(id: string) {
+  const slash = id.indexOf("/");
+  return [engineLabel(id.slice(0, slash)), id.slice(slash + 1)];
+}
+function headline(data: Snapshot) {
+  if (data.unconfirmed) return "Reconnect your account";
+  if (data.shared.length)
+    return data.state === "Generating" ? "Generating locally" : "Local models";
+
+  if (!data.url) return "Discover local models";
+  if (!data.account)
+    return claim
+      ? "Confirm your account"
+      : waiting
+        ? "Check your code"
+        : "Pair this computer";
+  if (!data.models.length) return "Find a local model";
+  return data.remembered.length
+    ? "Review saved models"
+    : "Choose what to share";
+}
+function render(data: Snapshot) {
+  if (JSON.stringify(snapshot?.engines) !== JSON.stringify(data.engines))
+    renderEngines(data, act);
+  const profiles = (rows: Snapshot["engines"]) =>
+    JSON.stringify(rows.map(({ name, port }) => [name, port]));
+  if (!snapshot || profiles(snapshot.engines) !== profiles(data.engines))
+    renderProfiles(data, act);
+  el("workload").textContent = data.counts
+    ? data.counts.active + " running / " + data.counts.waiting + " waiting"
+    : "";
+  el("servers").hidden = !!data.shared.length;
+  const reset =
+    !snapshot ||
+    snapshot.account !== data.account ||
+    paired(snapshot) !== paired(data);
+  if (
+    reset ||
+    JSON.stringify(snapshot?.modelStates) !==
+      JSON.stringify(data.modelStates) ||
+    snapshot?.models.join("\n") !== data.models.join("\n")
+  )
+    list(data, reset);
+  if (!snapshot && data.engineStartup && data.engines.some((e) => e.canStart))
+    retryUntil = Date.now() + data.launcherMs;
+  if (JSON.stringify(snapshot?.recent) !== JSON.stringify(data.recent))
+    renderActivity(data.recent);
+  snapshot = data;
+  if (data.account) {
+    waiting = false;
+    claim = undefined;
+    el("code").textContent = "";
+  }
+  el("account").textContent = !data.url
+    ? `Discovery only. Install a platform build of ${appName} to pair this computer.`
+    : data.account
+      ? data.platform + " / " + data.account
+      : claim
+        ? "Compare this account with the one shown in " +
+          claim.platform +
+          " before approving. Account ID " +
+          claim.account +
+          (claim.comparison ? " / Verify " + claim.comparison : "")
+        : waiting
+          ? "Enter this code in your platform's Local Models settings within " +
+            minutes +
+            " minutes."
+          : data.browserPairing
+            ? "Pair here in your browser, or use a code on another device."
+            : "Get a code to connect this computer.";
+  el("pair").hidden = !!data.account || !data.url;
+  el("pairBrowser").hidden =
+    !!data.account || !data.url || !data.browserPairing || waiting;
+  el("preferences").textContent = data.preferenceWarning;
+  el("pair").textContent = waiting
+    ? "Replace pairing code"
+    : "Get pairing code";
+  el("approve").hidden = !claim;
+  el("revoke").hidden = !data.account;
+  el("disableKey").hidden = !data.appEnabled && !data.appCleanup;
+  el("keyWarningState").hidden = !data.appCleanup;
+  el("rotate").hidden = !!data.appCleanup;
+  if (data.appCleanup) el("api").textContent = "";
+  el("keys").hidden = !!data.privateMode || !data.account || data.unconfirmed;
+  if (data.unconfirmed)
+    el("account").textContent =
+      "Pairing could not be confirmed. Disconnect and revoke, then request a new code.";
+  if (!data.account) el("api").textContent = "";
+  el("closing").textContent = data.trayAvailable
+    ? `Close the window to keep ${appName} running in the tray. Quit ${appName} stops sharing and exits.`
+    : `System tray unavailable. Closing the window stops ${appName}.`;
+  el("engineStartup").hidden = data.engineStartup === undefined;
+  el("engineStartup").setAttribute(
+    "aria-pressed",
+    String(!!data.engineStartup),
+  );
+  el("engineStartup").textContent =
+    `Start saved engines when ${appName} opens / ` +
+    (data.engineStartup ? "On" : "Off");
+  el("startup").hidden = data.startup === undefined;
+  el("startup").setAttribute("aria-pressed", String(!!data.startup));
+  el("startup").textContent = data.startup
+    ? "Open at Windows sign-in / On"
+    : "Open at Windows sign-in / Off";
+  el("headline").textContent = headline(data);
+  el("platform").textContent = data.account
+    ? "Connected account"
+    : data.url
+      ? "Connect an account"
+      : "Discovery only";
+  el("computer").textContent = data.name;
+  const status =
+    !data.account && data.state === "Paused"
+      ? data.url
+        ? "Not paired"
+        : "Preview"
+      : data.state;
+  if (el("state").textContent !== status) el("state").textContent = status;
+  el("state").dataset.active = String(
+    ["Online", "Generating"].includes(status),
+  );
+  const connected = paired(data);
+  el("panels").dataset.setup = String(!connected);
+  el("modelTitle").textContent =
+    connected && data.models.length ? "Choose models" : "Local engines";
+  el("models").hidden = !connected && !!data.url;
+  el("help").hidden = !connected || !data.models.length;
+  el("activity").hidden =
+    !connected || (!data.shared.length && !data.recent.length);
+  el("relay").textContent = data.url || "Offline preview";
+
+  el("shared").textContent = data.shared.length
+    ? "Enabled for " +
+      data.shared.map((id) => modelParts(id).join(" / ")).join(", ") +
+      " / " +
+      data.limit +
+      " tokens"
+    : data.url && !data.account
+      ? claim
+        ? "Verify the account below before granting access."
+        : waiting
+          ? "Finish pairing in your platform's Local Models settings."
+          : "After pairing, choose which models to share."
+      : !data.models.length
+        ? "Start a local engine to find your models."
+        : !data.url
+          ? "Discovery preview. No models shared."
+          : data.unconfirmed
+            ? "Finish reconnecting before sharing."
+            : data.remembered.length
+              ? "Sharing is paused. Review your saved selection before resuming."
+              : "Select a model and choose Share selected models.";
+  el("pause").hidden = !data.shared.length;
+  el("interrupt").hidden = !data.shared.length;
+  el("cancel").hidden = data.state !== "Generating";
+  el("sharing").hidden =
+    !connected || (!data.models.length && !data.shared.length);
+  start.textContent = data.shared.length
+    ? "Apply changes"
+    : "Share selected models";
+  validate();
+}
+async function request<T>(op: Operation, fields: object = {}): Promise<T> {
+  const headers = new Headers({ Authorization: "Bearer " + auth });
+  if (op === "pause" || op === "cancel") headers.set("X-Stop", op);
+  const r = await fetch("/", {
+    method: "POST",
+    headers,
+    body: JSON.stringify({ op, ...fields }),
+  });
+  if (!r.ok) throw Error();
+  return r.json() as Promise<T>;
+}
+async function act(
+  op: Operation,
+  engine?: EngineName,
+  pauseRevision = snapshot?.pauseRevision,
+) {
+  if (stopped) return;
+  if (op === "pause" || op === "cancel") {
+    if (op === "pause") queued = undefined;
+    try {
+      await request(op);
+      await act("status");
+    } catch {
+      el("err").textContent = `Could not stop. Check the ${appName} process.`;
+    }
+    return;
+  }
+  if (busy) {
+    if (op !== "status" && !queued)
+      queued = () => void act(op, engine, pauseRevision);
+    return;
+  }
+  busy = true;
+  const controls = document.querySelectorAll<HTMLButtonElement>(
+    "button:not(#pause):not(#cancel):not(dialog button)",
+  );
+  if (op !== "status") {
+    el("err").textContent = "";
+    controls.forEach((b) => (b.disabled = true));
+  }
+  try {
+    if (op === "disableKey") el("api").textContent = "";
+    if (op === "rotate") {
+      const result = await request<{ api: string }>(op);
+      el("api").textContent = result.api;
+      el("disableKey").hidden = false;
+      clearTimeout(keyTimer);
+      keyTimer = window.setTimeout(() => (el("api").textContent = ""), 30000);
+      return;
+    }
+    if (op === "pair" || op === "pairBrowser") {
+      waiting = false;
+      claim = undefined;
+      el("approve").hidden = true;
+      el("code").textContent = "";
+      const result = await request<z.infer<typeof offer> & { opened: boolean }>(
+        op,
+      );
+      if (op === "pairBrowser" && !result.opened)
+        el("err").textContent =
+          "Could not open your browser. Enter the code manually in Local Models.";
+      minutes = result.minutes;
+      waiting = true;
+      el("code").textContent = result.platform + " / " + result.code;
+      op = "status";
+    }
+    function payload() {
+      switch (op) {
+        case "startup":
+        case "engineStartup":
+          return { enabled: !snapshot?.[op] };
+        case "configure":
+          return { profile: readProfile() };
+        case "launch":
+        case "remove":
+          return { engine };
+        case "approve":
+          return claim;
+        case "start":
+          return {
+            pauseRevision,
+            models: selection(),
+            limits: limits(),
+            limit: limit.valueAsNumber,
+          };
+        default:
+          return {};
+      }
+    }
+    const data = await request<Snapshot>(op, payload());
+    if (op === "configure" || op === "remove") {
+      snapshot = undefined;
+      (el("servers") as HTMLDetailsElement).open = false;
+    }
+    if (op === "launch") retryUntil = Date.now() + data.launcherMs;
+    if (op === "quit") {
+      stopped = true;
+      clearTimeout(keyTimer);
+      clearInterval(timer);
+      sessionStorage.removeItem("control");
+      document.body.textContent = `${appName} stopped.`;
+      return;
+    }
+    if (waiting && !claim && !data.account) {
+      try {
+        const p = await request<z.infer<typeof pending>>("pending");
+        if (p.account !== null)
+          claim = {
+            platform: p.platform,
+            account: p.account,
+            comparison: p.comparison,
+          };
+      } catch {
+        waiting = false;
+        el("code").textContent = "Request another code.";
+      }
+    }
+    render(data);
+    if (el("err").dataset.poll === "true") el("err").textContent = "";
+  } catch {
+    el("err").dataset.poll = String(op === "status");
+    el("err").textContent =
+      op === "status"
+        ? `Lost contact with ${appName}. Reopen ${appName} if it stopped.`
+        : op === "configure" || op === "remove"
+          ? "Could not save engine settings. Pause sharing and check your system credential store."
+          : op === "startup"
+            ? "Windows could not update the sign-in setting. Check your startup apps."
+            : op === "launch"
+              ? "Could not start this engine. Open it manually and scan again."
+              : op === "start"
+                ? "Could not share. Scan again and check your selection."
+                : "Could not " +
+                  op +
+                  `. Check ${appName} and the platform connection.`;
+  } finally {
+    busy = false;
+    controls.forEach((b) => (b.disabled = false));
+    if (!stopped) validate();
+    if (queued) {
+      const next = queued;
+      queued = undefined;
+      next();
+    }
+  }
+}
+for (const op of [
+  "update",
+  "pair",
+  "pairBrowser",
+  "startup",
+  "engineStartup",
+  "approve",
+  "disableKey",
+  "revoke",
+  "scan",
+  "start",
+  "quit",
+  "cancel",
+  "pause",
+] as const) {
+  el(op).onclick = () => void act(op);
+}
+const keyDialog = document.querySelector<HTMLDialogElement>("#keyDialog")!;
+el("rotate").onclick = () => {
+  keyDialog.returnValue = "";
+  keyDialog.showModal();
+};
+keyDialog.onclose = () => {
+  if (keyDialog.returnValue === "create") void act("rotate");
+};
+for (const button of document.querySelectorAll<HTMLButtonElement>(
+  "[data-step]",
+)) {
+  const field = button.parentElement!.querySelector("input")!;
+  button.onclick = () => {
+    field.stepUp(Number(button.dataset.step));
+    validate();
+  };
+}
+el("models").onchange = () => {
+  edited = true;
+  validate();
+};
+for (const key of budgetKeys) input(key).oninput = validate;
+limit.oninput = validate;
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) el("api").textContent = "";
+  else void act("status");
+});
+const timer = setInterval(() => {
+  if (!document.hidden && !busy)
+    void act(Date.now() < retryUntil && !waiting ? "scan" : "status");
+}, 2000);
+void act("scan");

@@ -1,0 +1,458 @@
+import { changeAppKey } from "./app-key";
+import { deviceKeys, comparison } from "./sealed";
+import { renew, revokeBinding } from "./renew";
+import { brand } from "./brand";
+import { preferences } from "./preferences";
+import { artifact, download, source } from "./updates";
+import { localDefaults } from "./desktop-policy";
+import { defaultOutput, defaults, type Budget } from "./limits";
+import { studio, hideModels } from "./private-inventory";
+import { z } from "zod";
+import { adapters } from "./engine";
+import { join } from "node:path";
+import { jobAuthorization } from "./job-authorization";
+import { connect } from "./connection";
+import {
+  desktopVersion,
+  hash,
+  secret,
+  claim,
+  offer,
+  saved,
+  storedPair,
+} from "./protocol";
+import { action, type Snapshot, type DesktopOptions } from "./controls";
+import type { Vault } from "./profiles";
+import { catalog } from "./catalog";
+export async function cueService(
+  url: string,
+  vault: Vault,
+  engine = adapters(),
+  {
+    policy = localDefaults,
+    terminal = false,
+    inventoryPin,
+    generationKey,
+    signingOrigin = url,
+    onClose,
+    trayAvailable = false,
+    preferencesDir,
+    openPairing,
+    launcher,
+    startup,
+  }: DesktopOptions = {},
+) {
+  if (
+    url.startsWith("https:") &&
+    (!inventoryPin ||
+      !generationKey ||
+      !preferencesDir ||
+      signingOrigin !== url)
+  )
+    throw Error("Missing verified relay configuration");
+  const authorization = generationKey
+    ? jobAuthorization(
+        preferencesDir
+          ? join(preferencesDir, "..", "job-nonces.sqlite")
+          : ":memory:",
+        signingOrigin,
+        generationKey,
+        policy.signatureSeconds,
+      )
+    : undefined;
+  const previewId = secret();
+  const previous = url ? await vault.load() : null;
+  let pair: z.infer<typeof storedPair> | undefined = previous
+    ? storedPair.parse(JSON.parse(previous))
+    : undefined;
+  function localChoices() {
+    return preferencesDir && pair && !pair.unconfirmed
+      ? preferences(preferencesDir, pair, vault, policy.controlKiB)
+      : undefined;
+  }
+  const restored = await localChoices()?.read();
+  let engineStartup = restored?.engineStartup ?? false;
+  let firstScan = true;
+  let remembered = restored?.models ?? [],
+    preferenceWarning =
+      pair?.preferenceKey && !restored
+        ? "Saved settings could not be verified. Select your models again and check your limits."
+        : "";
+  let keys: Awaited<ReturnType<typeof deviceKeys>> | undefined;
+  let deviceId = "",
+    pending = "",
+    state = "Paused",
+    models: string[] = [],
+    shared: string[] = [],
+    limits = restored?.limits ?? defaults,
+    limit = restored?.limit ?? defaultOutput;
+  let relayLimits: Budget | undefined;
+  let connection: ReturnType<typeof connect> | undefined;
+  const recent: Snapshot["recent"] = [];
+  let pauseRevision = 0;
+  let login: boolean | undefined;
+  try {
+    login = startup?.read();
+  } catch {
+    login = undefined;
+  }
+  let modelStates: Record<string, string> = {};
+  let engines: Snapshot["engines"] = [];
+  async function scan() {
+    const inventory = await Promise.all(
+      engine.local.list().map(async ({ name, port }) => ({
+        name,
+        port,
+        ...(await engine.discover(name)),
+      })),
+    );
+    modelStates = Object.assign({}, ...inventory.map((r) => r.modelStates));
+    models = inventory.flatMap((item) => item.models);
+    engines = inventory.map(({ name, state, port, latencyMs }) => ({
+      latencyMs,
+      name,
+      port,
+      state,
+      canStart:
+        port === catalog[name]?.port &&
+        state === "offline" &&
+        !!launcher?.available(name),
+    }));
+  }
+  const stop = new AbortController();
+  let downloading = false;
+  let updateStatus = source ? "" : "Downloads unavailable in this build.";
+  function snapshot(): Snapshot {
+    return {
+      updateStatus,
+      downloading: source ? downloading : undefined,
+      pauseRevision,
+      launcherMs: policy.launcherMs,
+      state,
+      counts: connection?.counts(),
+      name: studio(pair?.deviceId || deviceId || previewId),
+      url,
+      startup: login,
+      engineStartup:
+        launcher && preferencesDir && remembered.length
+          ? engineStartup
+          : undefined,
+      engines,
+      modelStates,
+      trayAvailable:
+        typeof trayAvailable === "function" ? trayAvailable() : trayAvailable,
+      browserPairing: !!openPairing,
+      remembered,
+      preferenceWarning,
+      appEnabled: !!pair?.appHash,
+      privateMode: !!inventoryPin,
+      appCleanup: pair?.appCleanup,
+      unconfirmed: !!pair?.unconfirmed,
+      models,
+      shared,
+      limit,
+      limits,
+      relayLimits,
+      account: pair?.account,
+      platform: pair?.platform,
+      recent,
+    };
+  }
+  function pause() {
+    pauseRevision++;
+    connection?.close();
+    connection = undefined;
+    relayLimits = undefined;
+    shared = [];
+    state = "Paused";
+  }
+  const cancel = () => connection?.cancel();
+  async function api(path: string, token: string, body?: object) {
+    if (closed) throw Error("Session closed");
+    const res = await fetch(url + path, {
+      method: body ? "POST" : path === "/device" ? "DELETE" : "GET",
+      headers: {
+        "X-Cue-Version": desktopVersion,
+        Authorization: "Bearer " + token,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify(body),
+      redirect: "error",
+      signal: AbortSignal.timeout(policy.managementMs),
+    });
+    if (!res.ok) throw Error();
+    return res.json();
+  }
+  async function pendingClaim() {
+    if (!pending || pair) throw Error("No pending pairing");
+    const { account, platform } = claim.parse(await api("/pending", pending));
+    return {
+      account,
+      platform,
+      comparison:
+        account && keys
+          ? comparison(account, deviceId, keys.publicKey)
+          : undefined,
+    };
+  }
+  let closed = false;
+  function close() {
+    if (closed) return;
+    closed = true;
+    stop.abort();
+    pause();
+    authorization?.close();
+    launcher?.close();
+    onClose?.();
+  }
+  async function execute(input: unknown) {
+    const a = action.parse(input);
+    if (closed || (a.op === "start" && a.pauseRevision !== pauseRevision))
+      throw Error();
+    switch (a.op) {
+      case "update":
+        if (!source || downloading) break;
+        downloading = true;
+        updateStatus = "Checking GitHub for a verified update...";
+        void download(source, artifact(terminal ? "terminal" : "desktop"), policy, stop.signal)
+          .then(result => { updateStatus = result; })
+          .catch(() => { updateStatus = "Update failed. Check your connection, download limits and release signature."; })
+          .finally(() => { downloading = false; });
+        break;
+      case "configure":
+      case "remove": {
+        if (shared.length) throw Error("Pause sharing first");
+        const name = a.op === "configure" ? a.profile.engine : a.engine;
+        const remaining = remembered.filter((id) => !id.startsWith(name + "/"));
+        const prefs = localChoices();
+        if (remaining.length)
+          await prefs?.write({ models: remaining, limit, limits }, false);
+        else await prefs?.clear();
+        await engine.local.update(
+          name,
+          a.op === "configure" ? a.profile : undefined,
+        );
+        remembered = remaining;
+        engineStartup = false;
+        await scan();
+        break;
+      }
+      case "engineStartup": {
+        const choices = localChoices();
+        if (!launcher || !choices || !remembered.length)
+          throw Error("Unavailable");
+        await choices.write({ models: remembered, limit, limits }, a.enabled);
+        engineStartup = a.enabled;
+        break;
+      }
+      case "startup":
+        if (!startup || login === undefined) throw Error("Unavailable");
+        startup.set(a.enabled);
+        login = startup.read();
+        break;
+      case "launch":
+        if (
+          !launcher ||
+          !engines.some((row) => row.name === a.engine && row.canStart)
+        )
+          throw Error("Unavailable");
+        if ((await engine.discover(a.engine)).state === "offline" && !closed)
+          launcher.start(a.engine);
+        await scan();
+        break;
+      case "scan":
+        await scan();
+        if (firstScan && engineStartup && launcher && !closed) {
+          for (const row of engines) {
+            if (
+              row.canStart &&
+              remembered.some((m) => m.startsWith(row.name + "/"))
+            ) {
+              try {
+                launcher.start(row.name);
+              } catch {
+                preferenceWarning =
+                  "An engine could not start. Open it manually and scan again.";
+              }
+            }
+          }
+        }
+        firstScan = false;
+        break;
+      case "pairBrowser":
+      case "pair": {
+        if (!url || pair) throw Error();
+        pending = secret();
+        deviceId = crypto.randomUUID();
+        keys = await deviceKeys();
+        const result = offer.parse(
+          await api("/pair", pending, {
+            name: studio(deviceId),
+            id: deviceId,
+            publicKey: keys.publicKey,
+          }),
+        );
+        let opened = false;
+        if (a.op === "pairBrowser" && openPairing) {
+          try {
+            opened = openPairing(result.code);
+          } catch {
+            /* Keep the manual code available. */
+          }
+        }
+        return { ...result, opened };
+      }
+      case "pending":
+        return pendingClaim();
+      case "approve": {
+        const { account, platform } = a;
+        const expected = await pendingClaim();
+        if (
+          closed ||
+          expected.account !== account ||
+          expected.platform !== platform ||
+          a.comparison !== expected.comparison
+        )
+          throw Error("Pairing changed");
+        const approval: z.infer<typeof saved> = {
+          account,
+          platform,
+          token: pending,
+          privateKey: keys?.privateKey,
+          deviceId,
+        };
+        const staged = { ...approval, unconfirmed: true as const };
+        await vault.store(JSON.stringify(staged));
+        if (closed) {
+          await vault.store(null);
+          throw Error("Session closed");
+        }
+        pair = staged;
+        keys = undefined;
+        pending = "";
+        try {
+          z.strictObject({ id: z.literal(deviceId) }).parse(
+            await api("/approve", approval.token, { account, platform }),
+          );
+        } catch {
+          // A lost acknowledgement may hide a committed approval. Keep its revocation key until resolved.
+          const binding = await api("/binding", approval.token)
+            .then((value) =>
+              z.strictObject({ bound: z.boolean() }).parse(value),
+            )
+            .catch(() => null);
+          if (!binding || binding.bound) throw Error("Unconfirmed");
+          if (!binding.bound) {
+            await vault.store(null);
+            pair = undefined;
+            throw Error("Rejected");
+          }
+        }
+        await vault.store(JSON.stringify(approval));
+        pair = approval;
+        break;
+      }
+      case "disableKey":
+      case "rotate":
+        if (inventoryPin || !pair || pair.unconfirmed) throw Error();
+        cancel();
+        const nextKey = await changeAppKey(pair, vault, api, a.op === "rotate");
+        if (nextKey) return { api: nextKey };
+        break;
+      case "start":
+        if (
+          !pair ||
+          pair.unconfirmed ||
+          (authorization && !pair.deviceId) ||
+          (url.startsWith("https:") && !pair.privateKey) ||
+          a.models.length > a.limits.maxModels ||
+          !a.models.every((m) => models.includes(m))
+        )
+          throw Error();
+        pause();
+        const paused = pauseRevision;
+        const hidden = inventoryPin
+          ? await hideModels(pair, a.models, inventoryPin)
+          : undefined;
+        await renew(pair, vault, api);
+        if (closed || paused !== pauseRevision)
+          throw Error("Sharing cancelled");
+        shared = a.models;
+        limit = a.limit;
+        limits = a.limits;
+        if (shared.some((model) => !remembered.includes(model)))
+          engineStartup = false;
+        remembered = shared;
+        try {
+          await localChoices()?.write(
+            { models: shared, limit, limits },
+            engineStartup,
+          );
+          preferenceWarning = "";
+        } catch {
+          preferenceWarning = `Sharing is active, but ${brand.name} could not save these choices for next time.`;
+        }
+        if (closed || paused !== pauseRevision)
+          throw Error("Sharing cancelled");
+        connection = connect(
+          url,
+          pair,
+          shared,
+          limit,
+          engine,
+          (s) => (state = s),
+          (result, ms, stats) => {
+            recent.unshift({
+              ...stats,
+              time: new Date().toLocaleTimeString([], {
+                hour: "2-digit",
+                minute: "2-digit",
+                hourCycle: "h23",
+              }),
+              result,
+              ms,
+            });
+            recent.length = Math.min(recent.length, policy.activityEntries);
+          },
+          limits,
+          (remote) => {
+            relayLimits = remote;
+          },
+          policy,
+          authorization,
+          hidden,
+        );
+        break;
+      case "pause":
+        pause();
+        break;
+      case "cancel":
+        cancel();
+        break;
+      case "revoke":
+        pause();
+        if (pair) await revokeBinding(pair, api);
+        try {
+          await localChoices()?.clear();
+          preferenceWarning = "";
+        } catch {
+          preferenceWarning = `${brand.name} could not remove the old local model preferences.`;
+        }
+        await vault.store(null);
+        engineStartup = false;
+        remembered = [];
+        limit = defaultOutput;
+        limits = defaults;
+        pair = undefined;
+        pending = "";
+        break;
+      case "quit":
+        pause();
+        setTimeout(close, 100);
+        break;
+    }
+    return snapshot();
+  }
+  return { execute, close, pause, cancel, snapshot };
+}
+export type CueService = Awaited<ReturnType<typeof cueService>>;
