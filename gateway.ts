@@ -1,24 +1,21 @@
+import { enrollment } from "./enrollment";
 import { safety } from "./safety";
-import { studio } from "./private-inventory";
+
 import { authority, type Trust } from "./authority";
 import { policy, counters } from "./policy";
 import { effective, KiB } from "./limits";
 import { Database } from "bun:sqlite";
-import { randomUUID, randomBytes } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { z } from "zod";
-import {
-  pairingCode, accentColor,
-  localId,
-  identity,
-  chat,
-  event,
-  hash,
-  origin,
-  label,
-  key,
-} from "./protocol";
+import { localId, chat, event, hash, origin, label, key } from "./protocol";
 import { run, fail, type Peer } from "./relay";
-type Device = { id: string; name: string; account: string; token: string };
+type Device = {
+  approved: number;
+  id: string;
+  name: string;
+  account: string;
+  token: string;
+};
 type Connection = {
   device: Device;
   peer?: Peer;
@@ -41,6 +38,7 @@ export function gateway(
   db.run(
     "CREATE TABLE IF NOT EXISTS devices(id TEXT PRIMARY KEY,name TEXT,account TEXT,token TEXT UNIQUE,api TEXT UNIQUE,platform TEXT)",
   );
+  const { pending, handle } = enrollment(db, platform, config);
   const devices = db.query<Device, [string, string]>(
     "SELECT * FROM devices WHERE account=? AND platform=?",
   );
@@ -48,20 +46,8 @@ export function gateway(
     "SELECT * FROM devices WHERE token=? AND platform=?",
   );
   const byApi = db.query<Device, [string, string]>(
-    "SELECT * FROM devices WHERE api=? AND platform=?",
+    "SELECT * FROM devices WHERE approved=1 AND api=? AND platform=?",
   );
-  const pending = new Map<
-    string,
-    {
-      id: string;
-      publicKey: string;
-      expires: number;
-      code: string;
-      name: string;
-      account?: string;
-      accent?: string;
-    }
-  >();
   const peers = new Map<string, Peer>();
   const control = safety(db, !trust.operations, peers, pending);
   const allowed = counters(db);
@@ -96,6 +82,18 @@ export function gateway(
           return unauthorized();
         if (!allowed("all", config.globalPerMinute))
           return fail("Rate limited", 429);
+        const pairing = [
+          "POST /pair",
+          "POST /claim",
+          "POST /confirm",
+          "GET /pending",
+          "POST /approve",
+        ].includes(route);
+        if (pairing && route !== "GET /pending") {
+          const size = Number(req.headers.get("content-length"));
+          if (!Number.isSafeInteger(size) || size <= 0 || size > 4096)
+            return fail("Invalid pairing size", 400);
+        }
         const signedBody = bearer
           ? undefined
           : new TextDecoder("utf8", { fatal: true, ignoreBOM: true }).decode(
@@ -117,11 +115,7 @@ export function gateway(
           (!control.versionAllowed(version) || (config.privateMode && !version))
         )
           return fail("Update Cue", 403);
-        if (
-          !control.pairing &&
-          ["POST /pair", "POST /claim", "POST /approve"].includes(route)
-        )
-          return fail("Pairing paused", 503);
+        if (!control.pairing && pairing) return fail("Pairing paused", 503);
         if (
           !control.generation &&
           ["GET /connect", "POST /v1/chat/completions"].includes(route)
@@ -149,82 +143,20 @@ export function gateway(
           )
         )
           return fail("Rate limited", 429);
-        if (route === "POST /pair" && !device && !account && !scope) {
-          const { id, publicKey } = z
-            .strictObject({
-              name: label,
-              id: z.uuid(),
-              publicKey: z.string().min(1),
-            })
-            .parse(await req.json());
-          if (
-            !control.pairing ||
-            pending.size >= config.pending ||
-            pending.has(token) ||
-            byToken.get(token, platform)
-          )
-            return denied();
-          const code = randomBytes(6).toString("hex").toUpperCase();
-          pending.set(token, {
-            publicKey,
-            id,
-            code,
-            name: studio(id),
-            expires: Date.now() + config.pairingMinutes * 60000,
-          });
-          return Response.json({
-            code,
-            platform,
-            minutes: config.pairingMinutes,
-          });
-        }
-        if (route === "POST /claim" && account) {
-          if (!allowed("claim:" + account, config.claimsPerMinute))
-            return fail("Too many attempts", 429);
-          const { code, accent } = z
-            .strictObject({ code: pairingCode, accent: accentColor.optional() })
-            .parse(JSON.parse(signedBody!));
-          const p = [...pending.values()].find(
-            (p) => p.code === code && !p.account && p.expires > Date.now(),
-          );
-          if (!p) return denied();
-          p.account = account;
-          p.accent = accent;
-          return Response.json({
-            id: p.id,
-            name: p.name,
-            publicKey: p.publicKey,
-          });
-        }
-        const p = pending.get(token);
-        if (p && p.expires > Date.now()) {
-          if (route === "GET /pending")
-            return Response.json({
-              platform, account: p.account ?? null,
-              accent: req.headers.get("x-cue-accent") === "hex" ? p.accent : undefined,
-            });
-          if (route === "POST /approve" && p.account) {
-            const body = identity.parse(await req.json());
-            if (
-              body.account !== p.account ||
-              body.platform !== platform ||
-              pending.get(token) !== p ||
-              p.expires <= Date.now() ||
-              devices.all(p.account, platform).length >= config.devices
-            )
-              return denied();
-            pending.delete(token);
-            const id = p.id;
-            db.run("INSERT INTO devices VALUES(?,?,?,?,NULL,?)", [
-              id,
-              p.name,
-              p.account,
+        if (!device && !scope && pairing)
+          return (
+            (await handle(
+              req,
+              route,
+              account,
               token,
-              platform,
-            ]);
-            return Response.json({ id });
-          }
-        }
+              signedBody,
+              control,
+              allowed,
+            )) ?? denied()
+          );
+        if (device && !device.approved && route !== "DELETE /device")
+          return denied();
         if (!account && !scope && route === "GET /binding")
           return Response.json({ bound: !!device });
         if (!account && !scope && route === "DELETE /device" && !device) {
@@ -287,11 +219,13 @@ export function gateway(
           const target =
             device ?? list.find((x) => x.id === req.headers.get("x-device"));
           if (!target) {
-            if (!account || !config.privateMode) return denied();
+            if (!account) return denied();
+            let removed = false;
             const id = z.uuid().parse(req.headers.get("x-device"));
             for (const [token, offer] of pending)
               if (offer.account === account && offer.id === id)
-                pending.delete(token);
+                removed = pending.delete(token);
+            if (!removed && !config.privateMode) return denied();
           } else control.disconnect(target.id);
           return Response.json({ revoked: true });
         }

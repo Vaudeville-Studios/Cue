@@ -36,6 +36,11 @@ export function profiles() {
       if (raw !== null) entries = settings.parse(JSON.parse(raw));
       vault = store;
     },
+    async clear() {
+      if (!vault) throw Error("Credential store unavailable");
+      await vault.store(null);
+      entries = [];
+    },
     async update(engine: Engine, next?: Profile) {
       if (next && next.engine !== engine) throw Error("Engine mismatch");
       if (!vault) throw Error("Credential store unavailable");

@@ -21,7 +21,7 @@ export async function inventory(account: string, signal: AbortSignal) {
 }
 ```
 
-Implement stage and loadVerifiedKey in your backend. Bind records to authenticated account and device ID, reject overwrites, expire pending approvals, and promote the exact staged key only after the user matches both displays. Delete that pin on revoke. Never take a key from live relay inventory. The desktop user must approve the displayed account, select models and enable sharing. Refresh inventory after that. Show owned_by alongside the model and preserve the entire id, including the device and engine. Call `api.revoke(account, device.id, signal)` to disconnect the computer.
+Implement stage and loadVerifiedKey in your backend. Bind records to authenticated account and device ID, reject overwrites, expire pending approvals, and promote the exact staged key only after the user matches both displays. Then call `await api.confirm(account, id, publicKey, signal)` with the exact staged key. Fail closed and revoke on missing receipt. Delete that pin on revoke. Never take a key from live relay inventory. The desktop user must approve the displayed account, select models and enable sharing. Refresh inventory after that. Show owned_by alongside the model and preserve the entire id, including the device and engine. Call `api.revoke(account, device.id, signal)` to disconnect the computer.
 
 ```ts
 import { generation, type Generation } from "@cue/sdk";

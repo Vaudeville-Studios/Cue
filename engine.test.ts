@@ -187,3 +187,16 @@ test("rehearsal runner works through a local engine profile without a model", as
     server.stop(true);
   }
 });
+
+test("the local engine dispatch accepts only the text generation contract", async () => {
+  let calls = 0;
+  const engine = await configureTestEngines(adapters(async () => {
+    calls++;
+    return new Response(end);
+  }));
+  for (const extra of [{tools:[]},{url:"https://example.invalid"},{messages:[{role:"user" as const,content:"hi", extra:true}]}]) {
+    const invalid = {...job,...extra};
+    await expect(engine.generate(invalid,new AbortController().signal,async()=>{})).rejects.toThrow();
+  }
+  expect(calls).toBe(0);
+});

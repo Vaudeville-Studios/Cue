@@ -82,7 +82,7 @@ test("an interrupted approval remains revocable after restart without enabling i
             code: "ABCDEF123456",
           });
         case "/pending":
-          return Response.json(account);
+          return Response.json({...account,confirmed:true});
         case "/device":
           return Response.json({ revoked: true });
         default:
@@ -151,16 +151,20 @@ test("retains both credentials until the staged revocation receipt is valid", as
     },
   });
   const url = new URL(app.url);
-  const revoke = () =>
+  const revoke = (body:object={op:"revoke"}) =>
     fetch(url.origin, {
       method: "POST",
       headers: {
         origin: url.origin,
         authorization: "Bearer " + url.hash.slice(1),
       },
-      body: JSON.stringify({ op: "revoke" }),
+      body: JSON.stringify(body),
     });
   try {
+    expect(await (await revoke({op:"status"})).json()).toMatchObject({unconfirmed:true,shared:[]});
+    expect((await revoke({op:"reset"})).ok).toBe(false);
+    expect((await revoke({op:"reset",confirm:"erase"})).ok).toBe(false);
+    expect(stored).not.toBeNull();
     expect((await revoke()).ok).toBe(false);
     expect(stored).not.toBeNull();
     accept = true;

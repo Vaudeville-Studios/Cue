@@ -1,7 +1,7 @@
 import { localDefaults } from "./desktop-policy";
 import { defaults, KiB } from "./limits";
 import { direct, type EngineRequest, type EngineResponse } from "./loopback";
-import { localId, finish, model, usage, type Chat } from "./protocol";
+import { chat, localId, finish, model, usage, type Chat } from "./protocol";
 import { z } from "zod";
 import { profiles } from "./profiles";
 import { type Engine } from "./catalog";
@@ -152,6 +152,7 @@ export function adapters(
     write: (text: string) => Promise<void>,
     maxKiB = defaults.responseKiB,
   ) {
+    body = chat.parse(body);
     const engine = model.parse(body.model).split("/")[0] as Engine;
     const res = await call(engine, "/chat/completions", {
       method: "POST",

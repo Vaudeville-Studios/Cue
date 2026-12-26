@@ -13,7 +13,7 @@ chmod u+x ./Cue-linux-x64
 
 1. Check the relay origin shown at startup. The first screen shows discovery results. Nothing is shared yet.
 2. Enter `pair`. On a signed-in phone or another computer, enter the one-time code on the platform's Cue page.
-3. Enter `pending`. Check the platform, account and **all four groups** against the other screen. RoleCall may identify the account by an opaque alias. If the request was unexpected or anything differs, enter `reject` and start again. Otherwise confirm on the platform, type `approve` alone and enter the same four groups separated by spaces at the hidden prompt.
+3. Enter `pending`. Check the platform, account and **all four groups** against the other screen. RoleCall may identify the account by an opaque alias. If the request was unexpected or anything differs, enter `reject` and start again. Otherwise confirm on the platform, run `pending` again, type `approve` alone and enter the same four groups separated by spaces at the hidden prompt.
 4. Enter `scan`. Copy the full engine/model names you want into one `share` command. For example, if the list includes `ollama/story`, enter `share ollama/story`. Every share replaces the current selection. Check `status` for Online before choosing the model in RoleCall.
 5. Use `activity` to check outcomes. Use `cancel` to interrupt jobs, `pause` to stop sharing, and `revoke confirm` to disconnect this pairing. Type `quit` or press Ctrl+C to stop Cue. A stopped process cannot serve requests.
 

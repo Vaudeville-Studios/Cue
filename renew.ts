@@ -30,7 +30,7 @@ export async function renew(
 }
 
 export async function revokeBinding(
-  pair: Binding,
+  pair: Pick<Binding,"token"|"nextToken">,
   api: (path: string, token: string) => Promise<unknown>,
 ) {
   const receipt = z.strictObject({ revoked: z.literal(true) });

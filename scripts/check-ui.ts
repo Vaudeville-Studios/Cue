@@ -41,7 +41,8 @@ const engine = adapters(
 const preferencesDir = mkdtempSync(join(tmpdir(), "cue-ui-"));
 let value: string | null = null,
   openedCode = "";
-await engine.local.restore({ load: async () => null, store: async () => {} });
+let savedProfiles:string|null = null;
+await engine.local.restore({ load: async () => savedProfiles, store: async value => {savedProfiles = value;} });
 function launch() {
   return desktop(
     g.url,
@@ -201,7 +202,15 @@ try {
     body: JSON.stringify({ code, accent }),
   });
   assert.equal(res.status, 200);
+  await page.waitForSelector("#swatches span");
+  assert.equal(await page.locator("#swatches span").count(),4);
+  assert(await page.locator("#approve").isHidden());
+  assert(await page.locator("#revoke").isHidden());
+  const {id,publicKey} = await res.json() as {id:string;publicKey:string};
+  const body = JSON.stringify({id,publicKey});
+  assert.equal((await fetch(g.url + "/confirm",{method:"POST",body,headers:key.headers("fixture","/confirm",body)})).status,200);
   await page.waitForSelector("#approve");
+  assert(await page.locator("#revoke").isHidden());
   assert.equal(await page.getByRole("checkbox").count(), 0);
   assert.match(
     await page.innerText("#studioName"),
@@ -343,6 +352,20 @@ try {
   await page.click("#pair");
   await page.waitForSelector("#code:not(:empty)");
   assert.equal(openedCode, code);
+  await page.click("#startup");
+  await page.waitForSelector('#startup[aria-pressed="true"]');
+  assert(login && savedProfiles);
+  await page.click("#resetCue");
+  await page.keyboard.press("Escape");
+  assert(engine.local.list().length);
+  await page.click("#resetCue");
+  await page.click("#erase");
+  await page.waitForSelector("#code:empty",{state:"attached"});
+  await page.waitForSelector("#pair");
+  assert.deepEqual(engine.local.list(),[]);
+  assert.equal(savedProfiles,null);
+  assert.equal(login,false);
+  assert.equal(value,null);
   await page.click("#quit");
   await page.getByText(`${brand.name} stopped.`).waitFor();
   assert.deepEqual(errors, []);

@@ -40,3 +40,7 @@ The Electrobun window requests sandbox mode. The native host runs with user priv
 ## SSH and terminal sessions
 
 Read the [terminal operator guide](docs/terminal.md) before leaving a shared computer unattended. The CLI requires a local interactive terminal and never opens the desktop web listener. The same operating-system account controls both the terminal and its secrets. Treat SSH access, terminal recording and multiplexer attachment as access to that computer. Keep the account private. A detached session can keep sharing until someone pauses it or revokes the device. A terminated session starts no replacement process.
+
+## Two-step pairing enforcement
+
+A claim is ephemeral. Only the authenticated management service can confirm the same pending account, ID and key. Cue polls for that receipt before accepting a separate local approval. The relay checks again at commit. Users must still compare the values. A click cannot prove visual inspection. Prior device records lack approval provenance and are restricted to removal. Never roll back to a relay that ignores this restriction.

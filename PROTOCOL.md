@@ -11,9 +11,10 @@ The desktop generates a random 256-bit token and uses it as its bearer. The rela
 | Request | Caller | Contract |
 | --- | --- | --- |
 | POST /pair | New desktop | Send name and a desktop-generated UUID in id and a P-256 SPKI PEM in publicKey. Returns platform and 12 uppercase hex characters in code. The minutes field gives the configured lifetime. |
-| POST /claim | Platform | Send code. Claims it once and binds the authenticated account. Returns name, publicKey and reserved device id. The ID becomes active only upon approval. |
+| POST /claim | Platform | Send code. Reserves it once for the authenticated account. Returns name, publicKey and reserved device id. The ID becomes active only upon approval. |
 | GET /pending | Desktop | Poll every two seconds. Returns platform and account, initially null for account. |
-| POST /approve | Desktop | After local approval send both platform and account unchanged. Returns device id. |
+| POST /confirm | Platform | After matching the staged comparison, sign {id, publicKey} for this account. Returns {id, confirmed:true}. No device yet. |
+| POST /approve | Desktop | Only after confirmed:true from /pending and independent local approval send both platform and account unchanged. Returns device id. |
 | GET /binding | Desktop | Returns bound boolean. A negative response stops reconnect attempts. |
 | GET /connect | Desktop | WebSocket upgrade using approved desktop bearer. |
 | GET /devices | Platform | Lists id, name and online for this account. |
@@ -69,3 +70,5 @@ The desktop and platform use P-256 ECDH between the paired device identity and t
 Management POST /devices accepts {"revokeAll":true}. POST /bindings accepts an array of relay_alias and device_id objects and returns matching presence booleans for cleanup. POST /safety requires the separate operations signature. Supported actions are defined in safety.ts. Disabling generation closes sockets. Disconnect deletes bindings. Blocked accounts and safety settings persist in the relay database.
 
 The signed /claim body may include an optional accent, a # followed by six hexadecimal digits. The relay stores this only on the pending request and includes it in /pending for clients requesting X-Cue-Accent: hex. A confirmed desktop stores the color with its local pairing. It has no effect on identity, authorization, or model selection.
+
+Enrollment requests use fixed-length JSON up to 4096 bytes. /pair requires twoPhase:true. /pending always includes confirmed and withholds accent until confirmation. Each 4-character verification group is displayed as RGB565, with the high five bits red, middle six green and low five blue, scaled to the nearest 8-bit channel. Compare exact text with Show codes.

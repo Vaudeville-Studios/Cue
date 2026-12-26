@@ -1,3 +1,4 @@
+import { headline, showComparison, type Account } from "./verification";
 import { bindCaption } from "./caption";
 import { renderComputer, nickname } from "./computer";
 import { applyAccent } from "./theme";
@@ -9,7 +10,7 @@ import { renderProfiles, renderEngines, readProfile } from "./engines";
 // Local controls only. Type imports disappear when embedding this module.
 import type { Snapshot, Operation } from "../controls";
 import type { z } from "zod";
-import type { identity, offer, claim as pending } from "../protocol";
+import type { offer, claim as pending } from "../protocol";
 import {
   budgetKeys,
   defaults,
@@ -17,7 +18,7 @@ import {
   fields,
   pairingMinutes,
 } from "../limits";
-type Account = z.infer<typeof identity> & { comparison?: string };
+
 
 const appName = el("appName").textContent!;
 const limit = document.querySelector<HTMLInputElement>("#limit")!;
@@ -130,23 +131,6 @@ function modelParts(id: string) {
   const slash = id.indexOf("/");
   return [engineLabel(id.slice(0, slash)), id.slice(slash + 1)];
 }
-function headline(data: Snapshot) {
-  if (data.unconfirmed) return "Reconnect your account";
-  if (data.shared.length)
-    return data.state === "Generating" ? "Generating locally" : "Local models";
-
-  if (!data.url) return "Discover local models";
-  if (!data.account)
-    return claim
-      ? "Confirm your account"
-      : waiting
-        ? "Check your code"
-        : "Pair this computer";
-  if (!data.models.length) return "Find a local model";
-  return data.remembered.length
-    ? "Review saved models"
-    : "Choose what to share";
-}
 function render(data: Snapshot) {
   applyAccent(paired(data) ? data.accent : undefined);
   if (!snapshot || paired(snapshot) !== paired(data) ||
@@ -188,11 +172,9 @@ function render(data: Snapshot) {
     : data.account
       ? data.platform + " / " + data.account
       : claim
-        ? "Compare this account with the one shown in " +
-          claim.platform +
-          " before approving. Account ID " +
-          claim.account +
-          (claim.comparison ? " / Verify " + claim.comparison : "")
+        ? claim.confirmed
+          ? claim.platform + " confirmed. Approve only if all four colors and your account match. Use Show codes for an exact check."
+          : "Check the colors in order and your account ID. Choose Codes match in " + claim.platform + " first. Cancel if anything differs."
         : waiting
           ? "Enter this code in your platform's Local Models settings within " +
             minutes +
@@ -207,7 +189,7 @@ function render(data: Snapshot) {
   el("pair").textContent = waiting
     ? "Replace pairing code"
     : "Get pairing code";
-  el("approve").hidden = !claim;
+  showComparison(claim,waiting);
   el("revoke").hidden = !data.account;
   el("disableKey").hidden = !data.appEnabled && !data.appCleanup;
   el("keyWarningState").hidden = !data.appCleanup;
@@ -234,9 +216,9 @@ function render(data: Snapshot) {
   el("startup").textContent = data.startup
     ? "Open at Windows sign-in / On"
     : "Open at Windows sign-in / Off";
-  el("headline").textContent = headline(data);
+  el("headline").textContent = headline(data,waiting,claim);
   el("platform").textContent = data.account
-    ? "Connected account"
+    ? data.unconfirmed ? "Verification required" : "Connected account"
     : data.url
       ? "Connect an account"
       : "Discovery only";
@@ -369,6 +351,7 @@ async function act(
         case "launch":
         case "remove":
           return { engine };
+        case "reset": return {confirm:"erase"};
         case "approve":
           return claim;
         case "start":
@@ -383,6 +366,8 @@ async function act(
       }
     }
     const data = await request<Snapshot>(op, payload());
+    if (op === "reset") { location.reload(); return; }
+    if (op === "revoke") { waiting = false; claim = undefined; el("code").textContent = ""; }
     if (op === "configure" || op === "remove") {
       snapshot = undefined;
       (el("servers") as HTMLDetailsElement).open = false;
@@ -396,17 +381,17 @@ async function act(
       document.body.textContent = `${appName} stopped.`;
       return;
     }
-    if (waiting && !claim && !data.account) {
+    if (waiting && !data.account) {
       try {
         const p = await request<z.infer<typeof pending>>("pending");
-        if (p.account !== null)
+        if (p.account !== null && p.comparison)
           claim = {
             platform: p.platform,
             account: p.account,
-            comparison: p.comparison,
+            comparison: p.comparison, confirmed:p.confirmed,
           };
       } catch {
-        waiting = false;
+        waiting = false; claim = undefined;
         el("code").textContent = "Code expired or unavailable. Choose Get pairing code to try again.";
       }
     }
@@ -415,7 +400,7 @@ async function act(
   } catch {
     el("err").dataset.poll = String(op === "status");
     el("err").textContent =
-      op === "rename"
+      op === "reset" || op === "revoke" ? "Disconnect incomplete. Check your connection and credential store, then retry." : op === "rename"
         ? "Could not save the name. Pause sharing and use up to 32 letters, numbers, spaces, periods, underscores or hyphens. Start with a letter or number."
         : op === "status"
         ? `Lost contact with ${appName}. Reopen ${appName} if it stopped.`
@@ -463,6 +448,10 @@ for (const op of [
   el(op).onclick = () => void act(op);
 }
 el("nameForm").onsubmit = (event) => { event.preventDefault(); void act("rename"); };
+el("reject").onclick = () => void act("revoke");
+const resetDialog = document.querySelector<HTMLDialogElement>("#resetDialog")!;
+el("resetCue").onclick = () => { resetDialog.returnValue = ""; resetDialog.showModal(); };
+resetDialog.onclose = () => { if (resetDialog.returnValue === "erase") void act("reset"); };
 const keyDialog = document.querySelector<HTMLDialogElement>("#keyDialog")!;
 el("rotate").onclick = () => {
   keyDialog.returnValue = "";

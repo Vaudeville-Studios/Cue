@@ -10,7 +10,7 @@ A desktop companion, a [headless terminal app](docs/terminal.md) and a separatel
 
 1. Open **Add an engine**, choose your engine and confirm the port. Select **Save and scan**. Cue offers a Start button if it finds a supported local executable and the engine is offline. Otherwise start the engine yourself, load a text model and choose **Scan again**.
 2. Choose **Pair in browser** in a configured build, or choose **Get pairing code** and enter the code under Local Models on another device.
-3. Select **Pair with Cue**. Check the account and compare all four groups of the verification code on both screens. Only select **Codes match** and approve on the PC if they agree. Otherwise cancel and start over. If you had to sign in first, use the manual code if the browser lost it.
+3. Select **Pair with Cue**. Check the account and the four colors in order. Choose **Show codes** on both screens to compare exact values. Only select **Codes match** and approve on the PC if they agree. Otherwise cancel and start over. If you had to sign in first, use the manual code if the browser lost it.
 4. Select the models you want to share, choose generation limits and choose **Share selected models**. Applying changes stops any active request. The pairing page checks for that computer's models for up to five minutes.
 5. Select a local model in RoleCall. Keep the PC awake. The app remembers your model choices and limits for this pairing. Each launch starts paused.
 6. Pause to stop serving, cancel one job, or revoke to forget the association. Closing the window exits. To keep sharing, minimize or choose **Hide window** from the tray. Use **Open Cue** in the tray to return, or **Quit Cue** to stop the desktop process.
@@ -112,3 +112,5 @@ See [Contributing](CONTRIBUTING.md) to add a compatible engine or report a probl
 ## Manual updates
 
 Use **Check & download update** or enter `update` in the terminal and check `status`. A configured build contacts GitHub only on request. Install the verified ZIP manually. See [release setup and trust limits](docs/updates.md).
+
+**Reset Cue** under Startup and sharing requires confirmation. It pauses sharing and revokes the pending or active connection before removing local settings, including saved engine credentials and sign-in startup. Retry online if revocation fails. Installed models, chats, administrator policy and replay protection remain intact.

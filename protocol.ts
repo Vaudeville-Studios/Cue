@@ -28,11 +28,13 @@ export const offer = z.strictObject({
 });
 export const accentColor = z.string().regex(/^#[a-fA-F0-9]{6}$/);
 export const claim = identity.extend({
+  confirmed:z.boolean(),
   accent: accentColor.optional(),
   comparison: z.string().optional(),
   account: label.nullable(),
 });
 export const saved = identity.extend({
+  twoPhase:z.literal(true).optional(),
   nickname: computerName.optional(),
   accent: accentColor.optional(),
   token: key,

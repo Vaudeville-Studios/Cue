@@ -70,6 +70,12 @@
               <button id="pair" hidden>Get pairing code</button>
             </div>
             <div id="code"></div>
+            <div id="comparison" hidden>
+              <div id="swatches" aria-label="Verification colors"></div>
+              <details><summary>Show codes</summary><code id="groups"></code></details>
+              <details><summary>Check account ID</summary><code id="accountId"></code></details>
+            </div>
+            <button id="reject" hidden>Cancel pairing</button>
             <button id="approve" class="primary" hidden>
               Approve text generation
             </button>
@@ -201,10 +207,20 @@
               computer. Sharing starts paused.
               <span id="closing"></span>
             </p>
+            <button id="resetCue">Reset Cue</button>
             <output id="updateStatus" role="status"></output>
           </div>
         </section>
       </div>
+      <dialog id="resetDialog" aria-labelledby="resetTitle" aria-describedby="resetWarning">
+        <form method="dialog">
+          <h2 id="resetTitle">Reset Cue on this computer?</h2>
+          <p id="resetWarning">This stops sharing, revokes this connection and clears the computer name, engine settings, saved API keys, model choices, limits and recent activity. Windows startup turns off. This cannot be undone.</p>
+          <p>Installed models and RoleCall chats stay in place. Keep Cue online to finish revocation.</p>
+          <div class="row"><button value="cancel" autofocus>Cancel</button>
+          <button class="primary" id="erase" value="erase">Reset and disconnect</button></div>
+        </form>
+      </dialog>
       <dialog
         id="keyDialog"
         aria-labelledby="keyTitle"

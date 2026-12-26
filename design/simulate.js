@@ -111,7 +111,7 @@ window.fetch = async (_, options) => {
     case "pending":
       return Response.json({
         ...identity,
-        account: claimed ? identity.account : null,
+        confirmed: claimed, comparison:"ABCD 1234 ABCD 4321", account: claimed ? identity.account : null,
       });
     case "approve":
       Object.assign(data, identity);

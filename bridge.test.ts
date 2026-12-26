@@ -115,6 +115,11 @@ async function exercise(privateMode: boolean) {
     expect(await (await api(account, "/devices")).json()).toHaveLength(
       existing,
     );
+    const waiting = await local("pending");
+    expect(waiting.confirmed).toBe(false);
+    await local("approve", {...waiting,confirmed:true},400);
+    expect(value).toBeNull();
+    await admin.confirm(account,id,publicKey);
     await local("approve", await local("pending"));
     expect(await (await api(account, "/devices")).json()).toHaveLength(
       existing,

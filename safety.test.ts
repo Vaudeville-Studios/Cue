@@ -1,7 +1,8 @@
-import { test, expect } from "bun:test";
+import { test, expect, setSystemTime } from "bun:test";
 import { gateway } from "./gateway";
+import { management } from "./sdk/src/index";
 import { fixture } from "./scripts/fixture";
-import { secret } from "./protocol";
+import { hash, secret } from "./protocol";
 import { deviceKeys } from "./sealed";
 
 import { Database } from "bun:sqlite";
@@ -36,6 +37,7 @@ test("private relay keeps only aliases, blocks app keys and separates Director a
     pair = {
       id,
       name: "Private PC",
+      twoPhase: true,
       publicKey: (await deviceKeys()).publicKey,
     };
   const settings = { pairing: false, generation: false, blockedVersions: [] };
@@ -62,6 +64,28 @@ test("private relay keeps only aliases, blocks app keys and separates Director a
     expect(await (await signed("/claim", { code })).json()).toMatchObject({
       name: "Studio " + id.slice(0, 8).toUpperCase(),
     });
+    const approve = () => post("/approve", { account, platform: "RoleCall" });
+    expect((await approve()).status).toBe(403);
+    expect(await (await signed("/devices")).json()).toEqual([]);
+    const confirm = { id, publicKey: pair.publicKey };
+    expect(
+      (await signed("/confirm", { ...confirm, id: crypto.randomUUID() })).ok,
+    ).toBe(false);
+    expect((await approve()).status).toBe(403);
+    expect(
+      (await signed("/confirm", { ...confirm, publicKey: "other" })).status,
+    ).toBe(403);
+    expect((await signed("/confirm", confirm, auth.generation)).status).toBe(
+      401,
+    );
+    expect((await approve()).status).toBe(403);
+    expect((await signed("/confirm", confirm)).ok).toBe(true);
+    expect((await signed("/confirm", confirm)).status).toBe(403);
+    expect(
+      (await post("/approve", { account: secret(), platform: "RoleCall" }))
+        .status,
+    ).toBe(403);
+    expect(await (await signed("/devices")).json()).toEqual([]);
     expect((await post("/approve", { account, platform: "RoleCall" })).ok).toBe(
       true,
     );
@@ -80,6 +104,12 @@ test("private relay keeps only aliases, blocks app keys and separates Director a
     expect((await signed("/devices", { revokeAll: true })).ok).toBe(true);
     expect(await (await signed("/devices")).json()).toEqual([]);
     expect(await (await signed("/bindings", pins)).json()).toEqual([false]);
+    const next = (await (await post("/pair", pair)).json()) as { code: string };
+    expect((await signed("/claim", { code: next.code })).ok).toBe(true);
+    expect((await signed("/confirm", confirm)).ok).toBe(true);
+    expect((await signed("/devices", { revokeAll: true })).ok).toBe(true);
+    expect((await approve()).status).toBe(403);
+    expect(await (await signed("/devices")).json()).toEqual([]);
     expect((await control({ op: "configure", settings })).ok).toBe(true);
     g.stop();
     g = gateway(file, "RoleCall", trust);
@@ -113,3 +143,91 @@ test("private relay keeps only aliases, blocks app keys and separates Director a
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("an old device survives migration for revocation only", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "cue-upgrade-"));
+  const file = join(dir, "test.sqlite");
+  const token = secret(),
+    id = crypto.randomUUID();
+  const old = new Database(file);
+  old.run(
+    "CREATE TABLE devices(id TEXT PRIMARY KEY,name TEXT,account TEXT,token TEXT UNIQUE,api TEXT UNIQUE,platform TEXT)",
+  );
+  old.run("INSERT INTO devices VALUES(?,?,?,?,NULL,?)", [
+    id,
+    "Studio",
+    secret(),
+    hash(token),
+    "RoleCall",
+  ]);
+  old.close();
+  const g = gateway(file, "RoleCall", fixture().trust);
+  try {
+    const headers = {
+      authorization: "Bearer " + token,
+      "x-cue-version": "test",
+    };
+    expect((await fetch(g.url + "/connect", { headers })).status).toBe(403);
+    expect(
+      (
+        await fetch(g.url + "/renew", {
+          method: "POST",
+          headers,
+          body: JSON.stringify({ digest: secret() }),
+        })
+      ).status,
+    ).toBe(403);
+    expect(
+      (await fetch(g.url + "/device", { method: "DELETE", headers })).ok,
+    ).toBe(true);
+    expect(await (await fetch(g.url + "/binding", { headers })).json()).toEqual(
+      { bound: false },
+    );
+  } finally {
+    g.stop();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+for (const ending of ["withdraw", "private withdrawal", "expiry", "restart"])
+  test("incomplete approval is invalid after " + ending, async () => {
+    const auth = fixture(),
+      account = secret(),
+      token = secret();
+    const settings = { privateMode: ending !== "withdraw" };
+    let g = gateway(":memory:", "RoleCall", auth.trust, 0, settings);
+    const api = management(auth.options(auth.management, () => g.url));
+    const post = (path: string, body: object) =>
+      fetch(g.url + path, {
+        method: "POST",
+        headers: {
+          authorization: "Bearer " + token,
+          "x-cue-version": "test",
+        },
+        body: JSON.stringify(body),
+      });
+    try {
+      const { code } = (await (
+        await post("/pair", {
+          twoPhase: true,
+          id: crypto.randomUUID(),
+          name: "Test",
+          publicKey: (await deviceKeys()).publicKey,
+        })
+      ).json()) as { code: string };
+      const claim = await api.claim(account, code);
+      await api.confirm(account, claim.id, claim.publicKey);
+      if (ending === "expiry") setSystemTime(new Date(Date.now() + 3600000));
+      else if (ending === "restart") {
+        g.stop();
+        g = gateway(":memory:", "RoleCall", auth.trust, 0, settings);
+      } else await api.revoke(account, claim.id);
+      expect(
+        (await post("/approve", { account, platform: "RoleCall" })).status,
+      ).toBe(403);
+      expect(await api.devices(account)).toEqual([]);
+    } finally {
+      setSystemTime();
+      g.stop();
+    }
+  });

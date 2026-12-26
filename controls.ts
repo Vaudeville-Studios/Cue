@@ -35,6 +35,7 @@ export const action = z.discriminatedUnion("op", [
     op: z.enum(["startup", "engineStartup"]),
     enabled: z.boolean(),
   }),
+  z.strictObject({op:z.literal("reset"),confirm:z.literal("erase")}),
   z.strictObject({
     op: z.literal("rename"),
     nickname: computerName.nullable(),
@@ -45,7 +46,7 @@ export const action = z.discriminatedUnion("op", [
   z.strictObject({
     op: z.literal("approve"),
     ...identity.shape,
-    comparison: z.string().optional(),
+    confirmed:z.literal(true), comparison: z.string().min(1),
   }),
   z.strictObject({
     op: z.literal("start"),

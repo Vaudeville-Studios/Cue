@@ -411,3 +411,9 @@ pre {
   font: 0.875rem var(--data);
 }
 #engines li { padding: 0.4rem 0.65rem; background: var(--raised); }
+
+#swatches {display:grid;grid-template-columns:repeat(4,1fr);gap:var(--space);margin-bottom:var(--space)}
+#swatches span {height:4rem;box-shadow:inset 0 0 0 1px var(--raised)}
+#comparison {padding:var(--gap);background:var(--canvas)}
+#comparison code {font:700 1rem var(--data);overflow-wrap:anywhere;user-select:text}
+#groups {letter-spacing:0.06em}

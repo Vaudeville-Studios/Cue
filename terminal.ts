@@ -33,7 +33,7 @@ export function terminal(
   remember = false,
 ) {
   let pending:
-    { platform: string; account: string; comparison: string } | undefined;
+    { platform: string; account: string; comparison: string; confirmed:true } | undefined;
   let edited:
     | { limit: number; limits: ReturnType<CueService["snapshot"]>["limits"] }
     | undefined;
@@ -128,7 +128,8 @@ export function terminal(
           )
             return "Waiting for a claim.";
           const { platform, account, comparison } = result;
-          pending = { platform, account, comparison };
+          if (!result.confirmed) return ["Account " + account, "Verify " + comparison, "Confirm on the platform first, then type pending again."].join("\n");
+          pending = { platform, account, comparison, confirmed:true };
           return [
             platform,
             "Account " + account,

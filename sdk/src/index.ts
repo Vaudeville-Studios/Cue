@@ -195,6 +195,8 @@ export function management(config: Options) {
         signal,
         JSON.stringify({ code: pairingCode.parse(code) }),
       ),
+    confirm: (account:string, id:string, publicKey:string, signal?:AbortSignal) =>
+      json(z.strictObject({id:z.literal(id),confirmed:z.literal(true)}), account,"/confirm",signal,JSON.stringify({id,publicKey})),
     devices: (account: string, signal?: AbortSignal) =>
       json(devices, account, "/devices", signal),
     models: async (account: string, signal?: AbortSignal) =>

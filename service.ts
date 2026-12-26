@@ -65,6 +65,7 @@ export async function cueService(
   let pair: z.infer<typeof storedPair> | undefined = previous
     ? storedPair.parse(JSON.parse(previous))
     : undefined;
+  if (pair && !pair.twoPhase) pair.unconfirmed = true;
   function localChoices() {
     return preferencesDir && pair && !pair.unconfirmed
       ? preferences(preferencesDir, pair, vault, policy.controlKiB)
@@ -89,7 +90,7 @@ export async function cueService(
   let relayLimits: Budget | undefined;
   let connection: ReturnType<typeof connect> | undefined;
   const recent: Snapshot["recent"] = [];
-  let pauseRevision = 0;
+  let pauseRevision = 0, activityRevision = 0;
   let login: boolean | undefined;
   try {
     login = startup?.read();
@@ -188,11 +189,11 @@ export async function cueService(
   }
   async function pendingClaim() {
     if (!pending || pair) throw Error("No pending pairing");
-    const { account, platform, accent } = claim.parse(await api("/pending", pending));
+    const { account, platform, accent, confirmed } = claim.parse(await api("/pending", pending));
     return {
       account,
       platform,
-      accent,
+      accent, confirmed,
       comparison:
         account && keys
           ? comparison(account, deviceId, keys.publicKey)
@@ -286,12 +287,13 @@ export async function cueService(
       case "pairBrowser":
       case "pair": {
         if (!url || pair) throw Error();
+        if (pending) await api("/device", pending);
         pending = secret();
         deviceId = crypto.randomUUID();
         keys = await deviceKeys();
         const result = offer.parse(
           await api("/pair", pending, {
-            name: studio(deviceId),
+            name: studio(deviceId), twoPhase:true,
             id: deviceId,
             publicKey: keys.publicKey,
           }),
@@ -307,15 +309,15 @@ export async function cueService(
         return { ...result, opened };
       }
       case "pending": {
-        const { account, platform, comparison } = await pendingClaim();
-        return { account, platform, comparison };
+        const { account, platform, comparison, confirmed } = await pendingClaim();
+        return { account, platform, comparison, confirmed };
       }
       case "approve": {
         const { account, platform } = a;
         const expected = await pendingClaim();
         if (
           closed ||
-          expected.account !== account ||
+          !expected.confirmed || !expected.comparison || expected.account !== account ||
           expected.platform !== platform ||
           a.comparison !== expected.comparison
         )
@@ -323,7 +325,7 @@ export async function cueService(
         const approval: z.infer<typeof saved> = {
           account,
           platform,
-          accent: expected.accent,
+          accent: expected.accent, twoPhase:true,
           token: pending,
           privateKey: keys?.privateKey,
           deviceId,
@@ -408,6 +410,7 @@ export async function cueService(
         }
         if (closed || paused !== pauseRevision)
           throw Error("Sharing cancelled");
+        const activity = activityRevision;
         connection = connect(
           url,
           pair,
@@ -416,6 +419,7 @@ export async function cueService(
           engine,
           (s) => (state = s),
           (result, ms, stats) => {
+            if (activity !== activityRevision) return;
             recent.unshift({
               ...stats,
               time: new Date().toLocaleTimeString([], {
@@ -443,13 +447,33 @@ export async function cueService(
       case "cancel":
         cancel();
         break;
+      case "reset":
       case "revoke":
         pause();
-        if (pair) await revokeBinding(pair, api);
+        if (pair) {
+          pair.unconfirmed = true;
+          await vault.store(JSON.stringify(pair));
+          await revokeBinding(pair, api);
+        }
+        if (pending) await revokeBinding({token:pending},api);
+        if (a.op === "reset") {
+          if (startup) {
+            startup.set(false);
+            login = startup.read();
+            if (login !== false) throw Error("Startup still enabled");
+          }
+          await engine.local.clear();
+          models = [];
+          engines = [];
+          modelStates = {};
+          activityRevision++;
+          recent.length = 0;
+        }
         try {
-          await localChoices()?.clear();
+          if (pair && preferencesDir) await preferences(preferencesDir,pair,vault,policy.controlKiB).clear();
           preferenceWarning = "";
         } catch {
+          if (a.op === "reset") throw Error("Preferences not removed");
           preferenceWarning = `${brand.name} could not remove the old local model preferences.`;
         }
         await vault.store(null);
@@ -457,8 +481,8 @@ export async function cueService(
         remembered = [];
         limit = defaultOutput;
         limits = defaults;
-        pair = undefined;
-        pending = "";
+        pair = keys = undefined;
+        deviceId = pending = "";
         break;
       case "quit":
         pause();
