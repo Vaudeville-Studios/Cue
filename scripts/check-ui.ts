@@ -110,6 +110,7 @@ try {
   );
   assert.equal(await page.locator("#engines .row").count(), 0);
   assert(await page.locator("#scan").isHidden());
+  assert.equal(await page.evaluate('getComputedStyle(document.querySelector("#engineAction")).display'), "flex");
   await page.getByText("Add an engine", { exact: true }).click();
   assert(await page.locator("#serverFields").isHidden());
   await page.selectOption("#serverChoices", "lmstudio");
