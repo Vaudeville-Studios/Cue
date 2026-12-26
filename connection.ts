@@ -1,7 +1,7 @@
 import {readJson} from "./sdk/src/response";
 import { openJob } from "./sealed";
 import { fifo } from "./fifo";
-import type { JobAuthorization } from "./job-authorization";
+import { waitForIssue, type JobAuthorization } from "./job-authorization";
 import type { Snapshot } from "./controls";
 import { localDefaults } from "./desktop-policy";
 import { defaults, effective, KiB, type Budget } from "./limits";
@@ -19,7 +19,7 @@ export function connect(
   activity: (
     result: Snapshot["recent"][number]["result"],
     ms: number,
-    stats: { engine: string; waitMs: number; tps?: number },
+    stats: { engine?: string; waitMs: number; tps?: number },
   ) => void,
   local: Budget = defaults,
   report?: (remote: Budget) => void,
@@ -147,9 +147,9 @@ export function connect(
           !models.includes(resolved) ||
           (hidden && msg.proof && "app" in msg.proof) ||
           deadline <= Date.now() ||
-          body.max_tokens > limit ||
-          (authorization && !authorization.permits(pair, body, msg.proof))
+          body.max_tokens > limit
         ) {
+          activity("Request outside sharing limits",0,{waitMs:0});
           send({ op: "error", session, id, code: "unavailable" });
           return;
         }
@@ -159,25 +159,30 @@ export function connect(
         };
         jobs.set(id, entry);
         const start = Date.now();
-        const timeout = setTimeout(
-          () => job.abort(),
-          Math.min(limits.seconds * 1000, deadline - start),
-        );
-        send({
-          op: "ack",
-          session,
-          id,
-          ...(jobs.size > limits.parallel ? { queued: true as const } : {}),
-        });
+        const expires = Math.min(deadline, start + limits.seconds * 1000);
+        const timeout = setTimeout(() => job.abort(), expires - start);
+        const queued = queue.counts().active >= limits.parallel;
+        const slot = queue.acquire(job.signal, limits.parallel).catch(() => undefined);
         status("Generating");
-        let release: (() => void) | undefined;
         let started: number | undefined, tps: number | undefined;
         let result: Snapshot["recent"][number]["result"] = "Completed";
+        let accepted = false;
         try {
-          release = await queue.acquire(job.signal, limits.parallel);
+          if (authorization) {
+            const issued = await waitForIssue(msg.proof, expires, job.signal);
+            job.signal.throwIfAborted();
+            if (stopped || ws.readyState !== 1 || Date.now() >= expires || !authorization.permits(pair, body, msg.proof)) {
+              result = issued > Date.now() ? "Check computer clock" : "Request verification failed";
+              send({op:"error",session,id,code:"unavailable"});
+              return;
+            }
+          }
+          accepted = true;
+          send({op:"ack",session,id,...(queued ? {queued:true as const} : {})});
+          await slot;
           started = Date.now();
           job.signal.throwIfAborted();
-          if (started >= deadline) {
+          if (started >= expires) {
             job.abort();
             throw Error("Expired");
           }
@@ -214,19 +219,20 @@ export function connect(
           if (sealed) await write(await sealed.seal({ end }));
           send({ op: "done", id, session, ...end });
         } catch {
-          result = job.signal.aborted ? "Cancelled" : "Engine failed";
+          result = job.signal.aborted ? "Cancelled" : accepted ? "Engine failed" : "Request verification failed";
           send({
             op: "error",
             id,
             session,
-            code: job.signal.aborted ? "cancelled" : "engine_failed",
+            code: job.signal.aborted ? "cancelled" : accepted ? "engine_failed" : "unavailable",
           });
         } finally {
           clearTimeout(timeout);
           jobs.delete(id);
-          release?.();
+          job.abort();
+          (await slot)?.();
           activity(result, Date.now() - start, {
-            engine: resolved.split("/")[0],
+            engine: accepted ? resolved.split("/")[0] : undefined,
             waitMs: (started ?? Date.now()) - start,
             tps,
           });

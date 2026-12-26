@@ -40,7 +40,7 @@ let waiting = false,
   snapshot: Snapshot | undefined;
 let queued: (() => void) | undefined;
 let retryUntil = 0;
-let edited = false;
+let edited = false, applying = false, shareError = "";
 let busy = false,
   stopped = false,
   keyTimer: number | undefined;
@@ -87,8 +87,18 @@ function validate() {
               )
             ? "Enter a positive whole number for every limit."
             : "";
-  el("hint").textContent = hint;
-  start.disabled = !!hint;
+  const shared = snapshot?.shared ?? [];
+  const changed = !shared.length || count !== shared.length || selection().some(m=>!shared.includes(m)) ||
+    limit.valueAsNumber !== snapshot?.limit || budgetKeys.some(k=>local[k]!==snapshot?.limits[k]);
+  const online = snapshot?.state==="Online" || snapshot?.state==="Generating";
+  start.disabled = applying || !!hint || !changed;
+  start.textContent = applying ? (shared.length ? "Applying changes..." : "Starting sharing...")
+    : !changed ? (online ? "Sharing "+count+(count===1?" model":" models") : snapshot!.state)
+    : shared.length ? "Apply changes" : "Share selected models";
+  el("interrupt").hidden = !shared.length || !changed;
+  el("hint").textContent = applying ? "Updating sharing..." : shareError || hint || (!changed
+    ? (online ? (snapshot?.preferenceWarning || "Changes applied. Sharing with a maximum of "+snapshot!.limit+" output tokens.") : "Waiting for a connection. "+snapshot!.state)
+    : shared.length ? "Changes have not been applied." : "");
 }
 function paired(data: Snapshot) {
   return !!data.url && !!data.account && !data.unconfirmed;
@@ -176,7 +186,7 @@ function render(data: Snapshot) {
           ? claim.platform + " confirmed. Approve only if all four colors and your account match. Use Show codes for an exact check."
           : "Check the colors in order and your account ID. Choose Codes match in " + claim.platform + " first. Cancel if anything differs."
         : waiting
-          ? "Enter this code in your platform's Local Models settings within " +
+          ? "Enter this code on the Cue pairing page within " +
             minutes +
             " minutes."
           : data.browserPairing
@@ -253,7 +263,7 @@ function render(data: Snapshot) {
       ? claim
         ? "Verify the account below before granting access."
         : waiting
-          ? "Finish pairing in your platform's Local Models settings."
+          ? "Finish pairing on the Cue pairing page."
           : "After pairing, choose which models to share."
       : !data.models.length
         ? "Start a local engine to find your models."
@@ -265,13 +275,9 @@ function render(data: Snapshot) {
               ? "Sharing is paused. Review your saved selection before resuming."
               : "Select a model and choose Share selected models.";
   el("pause").hidden = !data.shared.length;
-  el("interrupt").hidden = !data.shared.length;
   el("cancel").hidden = data.state !== "Generating";
   el("sharing").hidden =
     !connected || (!data.models.length && !data.shared.length);
-  start.textContent = data.shared.length
-    ? "Apply changes"
-    : "Share selected models";
   validate();
 }
 async function request<T>(op: Operation, fields: object = {}): Promise<T> {
@@ -307,6 +313,7 @@ async function act(
     return;
   }
   busy = true;
+  if (op==="start") { applying=true; shareError=""; validate(); }
   const controls = document.querySelectorAll<HTMLButtonElement | HTMLSelectElement>(
     "#serverChoices, button:not(#caption button):not(#pause):not(#cancel):not(dialog button)",
   );
@@ -366,6 +373,7 @@ async function act(
       }
     }
     const data = await request<Snapshot>(op, payload());
+    if (op === "revoke") shareError="";
     if (op === "reset") { location.reload(); return; }
     if (op === "revoke") { waiting = false; claim = undefined; el("code").textContent = ""; }
     if (op === "configure" || op === "remove") {
@@ -419,7 +427,9 @@ async function act(
                 : "Could not " +
                   op +
                   `. Check ${appName} and the platform connection.`;
+    if (op==="start") shareError=el("err").textContent ?? "";
   } finally {
+    applying=false;
     busy = false;
     controls.forEach((b) => (b.disabled = false));
     if (!stopped) validate();

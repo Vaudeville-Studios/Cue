@@ -1,7 +1,17 @@
+import { setTimeout as delay } from "node:timers/promises";
 ﻿import { Database } from "bun:sqlite";
 import { authority } from "./authority";
 import { chat, hash, type Chat, type Proof } from "./protocol";
 import type { Pair } from "./connection";
+
+// Reserve a slot while clocks catch up. Normal verification still rejects future timestamps.
+export async function waitForIssue(proof: Proof | undefined, deadline: number, signal: AbortSignal) {
+  const issued = proof && "issued" in proof ? Number(proof.issued) * 1000 : 0;
+  const wait = issued - Date.now();
+  if (wait > 0 && wait <= 3000 && issued < deadline)
+    await delay(wait + 1, undefined, {signal}).catch(()=>{});
+  return issued;
+}
 
 export function jobAuthorization(
   path: string,

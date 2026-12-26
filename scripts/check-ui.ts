@@ -264,8 +264,32 @@ try {
   await page.fill("#seconds", "600");
   await page.fill("#parallel", "2");
   await page.fill("#requestKiB", "2048");
+  let releaseShare!:()=>void;
+  const firstClick = new Promise<void>(resolve => {releaseShare=resolve});
+  let clicks=0;
+  await page.route(app.url.split("#")[0],async route=>{
+    if(route.request().method()==="POST" && route.request().postDataJSON()?.op==="start"){
+      clicks++;
+      await firstClick;
+    }
+    await route.continue();
+  });
   await page.click("#start");
+  assert.equal(await page.textContent("#start"),"Starting sharing...");
+  assert(await page.isDisabled("#start"));
+  releaseShare();
   await page.getByText("Online", { exact: true }).waitFor();
+  assert.equal(clicks,1);
+  assert(await page.isDisabled("#start"));
+  assert.equal(await page.textContent("#start"),"Sharing 1 model");
+  await page.unroute(app.url.split("#")[0]);
+  await page.fill("#limit","32767");
+  assert.equal(await page.textContent("#start"),"Apply changes");
+  await page.click("#start");
+  await page.getByText(/Changes applied.*32767/).waitFor();
+  await page.fill("#limit","32768");
+  await page.click("#start");
+  await page.getByText(/Changes applied.*32768/).waitFor();
   await page.getByText(/Generation timeout .*120 .relay limit/).waitFor();
   await page.getByText(/System tray unavailable/).waitFor();
   await page.reload();

@@ -2,10 +2,10 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { jobAuthorization } from "./job-authorization";
+import { jobAuthorization, waitForIssue } from "./job-authorization";
 import { fixture } from "./scripts/fixture";
 import { chat, secret } from "./protocol";
-test("desktop checks account, device, prompt, signature and replay across restarts", () => {
+test("desktop checks account, device, prompt, signature and replay across restarts", async () => {
   const keys = fixture(),
     pair = {
       deviceId: crypto.randomUUID(),
@@ -26,12 +26,12 @@ test("desktop checks account, device, prompt, signature and replay across restar
     model: "ollama/test",
     messages: [{ role: "user", content: "Synthetic text" }],
   });
-  const make = () => {
+  const make = (issued?:number) => {
     const raw = JSON.stringify({
       ...body,
       model: pair.deviceId + "/" + body.model,
     });
-    const headers = keys.headers(pair.account, "/v1/chat/completions", raw);
+    const headers = keys.headers(pair.account, "/v1/chat/completions", raw, undefined, issued);
     return {
       raw,
       issued: headers["x-cue-issued"],
@@ -56,6 +56,14 @@ test("desktop checks account, device, prompt, signature and replay across restar
     expect(
       auth.permits(pair, body, { ...make(), signature: "Cue invalid" }),
     ).toBe(false);
+    const future = make(Date.now()+1300);
+    expect(auth.permits(pair,body,future)).toBe(false);
+    await waitForIssue(future, Date.now()+5000, new AbortController().signal);
+    expect(auth.permits(pair,body,future)).toBe(true);
+    expect(auth.permits(pair,body,future)).toBe(false);
+    const distant=make(Date.now()+60000);
+    await waitForIssue(distant,Date.now()+70000,new AbortController().signal);
+    expect(auth.permits(pair,body,distant)).toBe(false);
     const signed = make();
     expect(auth.permits(pair, body, signed)).toBe(true);
     auth.close();

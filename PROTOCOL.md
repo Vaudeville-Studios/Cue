@@ -30,7 +30,7 @@ Set X-Cue-Issued to decimal Unix seconds and X-Cue-Nonce to a fresh random UUID.
 ["cue-v1",origin,method,path,account,deviceOrNull,issued,nonce,bodyDigest]
 ```
 
-Send Authorization as Cue followed by one space and the unpadded base64url signature. Use uppercase methods and exact paths without query parameters. The origin must match CUE_ORIGIN. Synchronize clocks. The relay rejects future, expired and previously accepted signatures. For rotation accept both public keys as a comma-separated list before switching the private signer. Keep management and inference pins disjoint. This replaces the earlier shared platform bearer and requires coordinated upgrades. App keys have inference access to one device.
+Send Authorization as Cue followed by one space and the unpadded base64url signature. Use uppercase methods and exact paths without query parameters. The origin must match CUE_ORIGIN. Synchronize clocks. A desktop may hold a request in its bounded queue for up to three seconds until its signed timestamp arrives. The wait counts toward the generation timeout. The desktop still verifies the timestamp, signature, account, device, body and replay state before acknowledgement. The relay rejects future, expired and previously accepted signatures. For rotation accept both public keys as a comma-separated list before switching the private signer. Keep management and inference pins disjoint. This replaces the earlier shared platform bearer and requires coordinated upgrades. App keys have inference access to one device.
 
 ## Inference
 

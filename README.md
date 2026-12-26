@@ -12,7 +12,7 @@ A desktop companion, a [headless terminal app](docs/terminal.md) and a separatel
 2. Choose **Pair in browser** in a configured build, or choose **Get pairing code** and enter the code under Local Models on another device.
 3. Select **Pair with Cue**. Check the account and the four colors in order. Choose **Show codes** on both screens to compare exact values. Only select **Codes match** and approve on the PC if they agree. Otherwise cancel and start over. If you had to sign in first, use the manual code if the browser lost it.
 4. Select the models you want to share, choose generation limits and choose **Share selected models**. Applying changes stops any active request. The pairing page checks for that computer's models for up to five minutes.
-5. Select a local model in RoleCall. Keep the PC awake. The app remembers your model choices and limits for this pairing. Each launch starts paused.
+5. Choose Cue in the RoleCall provider list and select a shared model. Keep the PC awake. The app remembers your model choices and limits for this pairing. Each launch starts paused.
 6. Pause to stop serving, cancel one job, or revoke to forget the association. Closing the window exits. To keep sharing, minimize or choose **Hide window** from the tray. Use **Open Cue** in the tray to return, or **Quit Cue** to stop the desktop process.
 
 ### Name a computer
@@ -68,7 +68,7 @@ Configure two distinct Ed25519 signing pairs in protected server infrastructure.
 
 ## Changing limits
 
-The desktop model controls set output tokens, simultaneous jobs, FIFO waiting slots, timeout, request and response KiB, and model count per pairing. Apply changes to reconnect. Waiting counts toward the deadline. Activity reports session timing and token rate when usage is available. Installed and loaded states depend on engine metadata. The connected view previews the lower of local and relay settings. Local cancel stops all active generations. Cancelling from a platform stops the corresponding request. Increasing output tokens can also require increasing the engine response budget because it counts streaming metadata.
+The desktop model controls set output tokens, simultaneous jobs, FIFO waiting slots, timeout, request and response KiB, and model count per pairing. Select Apply changes to reconnect. The button shows progress, then the shared model count. Check the confirmation beneath it for the applied output limit. Recent activity includes desktop refusals. If the clock warning appears, synchronize your system clock. Requests rejected before reaching Cue appear only in the platform. Waiting counts toward the deadline. Activity reports session timing and token rate when usage is available. Installed and loaded states depend on engine metadata. The connected view previews the lower of local and relay settings. Local cancel stops all active generations. Cancelling from a platform stops the corresponding request. Increasing output tokens can also require increasing the engine response budget because it counts streaming metadata.
 
 Cue creates limits.json in its application data directory. Quit before editing. This advanced file controls discovery and control sizes, discovery, launcher (launcherMs), management, binding and handshake timeouts, activity history and the per-connection replay cache. An exhausted cache forces reconnection. Remove the file to regenerate defaults. Invalid settings prevent startup.
 

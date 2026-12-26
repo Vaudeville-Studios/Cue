@@ -68,7 +68,7 @@
   background: currentColor;
   clip-path: polygon(0 48%, 16% 32%, 40% 55%, 85% 7%, 100% 22%, 40% 92%);
 }
-#activity [data-result="Engine failed"] {
+#activity [data-result]:not([data-result="Completed"],[data-result="Cancelled"]) {
   color: var(--accent);
 }
 #activity .privacy,

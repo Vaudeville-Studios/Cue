@@ -99,7 +99,7 @@ export type Snapshot = {
     waitMs?: number;
     tps?: number;
     time: string;
-    result: "Completed" | "Cancelled" | "Engine failed";
+    result: "Completed" | "Cancelled" | "Engine failed" | "Check computer clock" | "Request verification failed" | "Request outside sharing limits";
     ms: number;
   }[];
 };
