@@ -1,13 +1,13 @@
 # Working on Cue
 
-Read README.md, PROTOCOL.md and SECURITY.md first. Cue is a standalone AGPL desktop companion and gateway. Keep RoleCall integration behind the documented network contract.
+Read README.md, docs/PROTOCOL.md and .github/SECURITY.md first. Cue is a standalone AGPL desktop companion and gateway. Keep RoleCall integration behind the documented network contract.
 
 ## Owners
 
-- protocol.ts extends sdk/src/schema.ts for the wire protocol. limits.ts re-exports sdk/src/limits.ts. Validate both relay and desktop inputs. Keep model destinations local to engine.ts.
-- gateway.ts owns enrollment and relay.ts owns HTTP streams. connection.ts owns the outbound desktop session. Preserve cancellation, revocation and account isolation.
-- desktop.ts owns local state. controls.ts defines the local control contract. Never expose desktop controls or secrets to the relay.
-- main.ts wires Electrobun. Keep native launch side effects out of shell.ts and tests. Window visibility cannot grant access or start a generation. Quit must stop all work.
+- src/shared/protocol.ts extends sdk/src/schema.ts for the wire protocol. src/shared/limits.ts re-exports sdk/src/limits.ts. Validate both relay and desktop inputs. Keep model destinations local to src/desktop/engine.ts.
+- src/relay/gateway.ts owns enrollment and src/relay/relay.ts owns HTTP streams. src/desktop/connection.ts owns the outbound desktop session. Preserve cancellation, revocation and account isolation.
+- src/desktop/desktop.ts owns local state. src/desktop/controls.ts defines the local control contract. Never expose desktop controls or secrets to the relay.
+- src/desktop/main.ts wires Electrobun. Keep native launch side effects out of src/desktop/shell.ts and tests. Window visibility cannot grant access or start a generation. Quit must stop all work.
 - branding/theme.css owns the palette and typography. Keep controls offline, keyboard accessible and legible at narrow widths. Support reduced motion. Reuse the current selection and status controls.
 
 ## Proof

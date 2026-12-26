@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { CompactSign, importPKCS8 } from "jose";
-import { release } from "../updates";
+import { release } from "../src/desktop/updates";
 import { writeFile } from "node:fs/promises";
 
 const [repo, artifact, version] = process.argv.slice(2);

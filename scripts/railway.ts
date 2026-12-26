@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { startRelay } from "../gateway";
+import { startRelay } from "../src/relay/gateway";
 
 if (
   !readFileSync("/proc/self/mountinfo", "utf8")

@@ -1,4 +1,4 @@
-import { brand } from "../brand";
+import { brand } from "../src/shared/brand";
 import {
   readFileSync,
   writeFileSync,
@@ -9,11 +9,11 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium, webkit } from "playwright";
-import { defaults, defaultOutput } from "../limits";
-import { desktop } from "../desktop";
-import { gateway } from "../gateway";
+import { defaults, defaultOutput } from "../src/shared/limits";
+import { desktop } from "../src/desktop/desktop";
+import { gateway } from "../src/relay/gateway";
 import { fixture } from "./fixture";
-import { adapters } from "../engine";
+import { adapters } from "../src/desktop/engine";
 import assert from "node:assert/strict";
 const renderer = process.argv.includes("--webkit") ? webkit : chromium;
 const browser = await renderer.launch({ headless: true });

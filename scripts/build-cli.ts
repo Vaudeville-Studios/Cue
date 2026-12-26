@@ -1,6 +1,6 @@
 import { trust } from "./build-trust";
 import { mkdirSync } from "node:fs";
-import { brand } from "../brand";
+import { brand } from "../src/shared/brand";
 import { z } from "zod";
 const target = z
   .string()
@@ -22,7 +22,7 @@ const result = Bun.spawnSync(
   [
     process.execPath,
     "build",
-    "cli.ts",
+    "src/cli/cli.ts",
     "--compile",
     "--target=bun-" + target,
     "--no-compile-autoload-dotenv",

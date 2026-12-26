@@ -1,10 +1,10 @@
-import { localDefaults } from "../desktop-policy";
-import { catalog } from "../catalog";
-import { brand } from "../brand";
+import { localDefaults } from "../src/desktop/desktop-policy";
+import { catalog } from "../src/shared/catalog";
+import { brand } from "../src/shared/brand";
 import { styles as tokens, svg, image } from "../ui/identity";
 import { html } from "../ui/page";
 import { marks, orbits, glyphs, icon } from "./marks";
-import { defaults } from "../limits";
+import { defaults } from "../src/shared/limits";
 import { join } from "node:path";
 const dest = join(import.meta.dir, "../dist/review");
 const pages = [

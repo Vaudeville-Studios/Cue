@@ -1,4 +1,4 @@
-import type { Snapshot } from "../controls";
+import type { Snapshot } from "../src/desktop/controls";
 import { el } from "./elements";
 
 export const nickname = document.querySelector<HTMLInputElement>("#nickname")!;

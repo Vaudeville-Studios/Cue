@@ -1,5 +1,5 @@
 ﻿import { generateKeyPairSync, randomUUID, sign } from "node:crypto";
-import { hash } from "../protocol";
+import { hash } from "../src/shared/protocol";
 export function fixture() {
   const management = generateKeyPairSync("ed25519"),
     generation = generateKeyPairSync("ed25519");

@@ -1,8 +1,8 @@
-import { inventoryPin } from "../private-inventory";
-import { verifier } from "../authority";
-import { origin } from "../protocol";
+import { inventoryPin } from "../src/desktop/private-inventory";
+import { verifier } from "../src/shared/authority";
+import { origin } from "../src/shared/protocol";
 import { createPublicKey } from "node:crypto";
-import { repository } from "../updates";
+import { repository } from "../src/desktop/updates";
 export function trust(dev = false) {
   const repo = process.env.CUE_UPDATE_REPO;
   const pem = process.env.CUE_UPDATE_PUBLIC;

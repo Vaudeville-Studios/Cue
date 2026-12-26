@@ -1,5 +1,5 @@
 import { version } from "./package.json";
-import { brand } from "./brand";
+import { brand } from "./src/shared/brand";
 export default {
   app: {
     name: brand.name,

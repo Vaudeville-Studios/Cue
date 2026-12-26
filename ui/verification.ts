@@ -1,5 +1,5 @@
 import { el } from "./elements";
-import type { Snapshot } from "../controls";
+import type { Snapshot } from "../src/desktop/controls";
 export type Account = {
   account: string;
   platform: string;

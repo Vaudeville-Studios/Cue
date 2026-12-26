@@ -4,21 +4,21 @@ import { bindCaption } from "./caption";
 import { renderComputer, nickname } from "./computer";
 import { applyAccent } from "./theme";
 import { pairingCode } from "./pairing-code";
-import { engineLabel } from "../catalog";
+import { engineLabel } from "../src/shared/catalog";
 import { el } from "./elements";
 import { renderActivity } from "./activity";
 import { renderProfiles, renderEngines, readProfile } from "./engines";
 // Local controls only. Type imports disappear when embedding this module.
-import type { Snapshot, Operation } from "../controls";
+import type { Snapshot, Operation } from "../src/desktop/controls";
 import type { z } from "zod";
-import type { offer, claim as pending } from "../protocol";
+import type { offer, claim as pending } from "../src/shared/protocol";
 import {
   budgetKeys,
   defaults,
   effective,
   fields,
   pairingMinutes,
-} from "../limits";
+} from "../src/shared/limits";
 const appName = el("appName").textContent!;
 const limit = document.querySelector<HTMLInputElement>("#limit")!;
 const input = (key: keyof typeof defaults) =>

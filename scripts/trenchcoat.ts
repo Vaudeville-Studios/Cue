@@ -1,8 +1,8 @@
 import { z } from "zod";
-import { chat } from "../protocol";
-import { defaults, KiB } from "../limits";
+import { chat } from "../src/shared/protocol";
+import { defaults, KiB } from "../src/shared/limits";
 
-import { samplers } from "../samplers";
+import { samplers } from "../src/desktop/samplers";
 const chatInput = samplers.extend(chat.shape);
 const completion = chatInput.omit({ messages: true }).extend({
   prompt: z.string().min(1),

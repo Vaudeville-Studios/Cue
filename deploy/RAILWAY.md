@@ -17,3 +17,7 @@ Verify actual ingress, private network isolation, egress restrictions, metadata 
 ## Cleanup
 
 Run the cleanup package separately as a scheduled job with no inbound domain. Set CUE_PAIRING_ORIGIN to the trusted RoleCall HTTPS origin and CUE_CLEANUP_SECRET to an independent secret shared only with the RoleCall cleanup handler. Do not reuse the general cron credential. The job sends one authenticated POST, refuses redirects and exits unsuccessfully on a missing or inconsistent receipt. The generated cleanup railway.json runs every 15 minutes with no restart loop. Change the interval in scripts/stage-railway.ts based on backlog. Deploy only after the receiving endpoint exists. Monitor failures, oldest pending timestamp and queue depth. The RoleCall handler defaults to a 45-second work budget under the 60-second job timeout. Increase frequency as volume grows. Check RoleCall docs/cue.md for database and signing prerequisites.
+
+## Desktop revocation notifications
+
+Deploy the RoleCall receiver first. Set a separate matching CUE_REVOCATION_SECRET on RoleCall and the relay, and set CUE_PAIRING_ORIGIN on the relay to the RoleCall HTTPS origin. Keep the scheduled cleanup service enabled for retries. See [desktop revocation](../docs/PROTOCOL.md#desktop-revocation).

@@ -1,5 +1,5 @@
 // Embed the same offline control page in development and compiled builds.
-import { brand } from "../brand";
+import { brand } from "../src/shared/brand";
 import { svg, styles as theme } from "./identity";
 import { glyphs, icon } from "../design/marks";
 import template from "./index.html" with { type: "text" };
@@ -8,8 +8,8 @@ import logStyle from "./activity.css" with { type: "text" };
 import layout from "./layout.css" with { type: "text" };
 import styles from "./controls.css" with { type: "text" };
 import { bundle } from "./bundle" with { type: "macro" };
-import { outputLimit } from "../protocol";
-import { defaultOutput, fields, defaults, maxTimerSeconds } from "../limits";
+import { outputLimit } from "../src/shared/protocol";
+import { defaultOutput, fields, defaults, maxTimerSeconds } from "../src/shared/limits";
 
 const client = bundle();
 export const html = template

@@ -1,6 +1,6 @@
-import type { Snapshot } from "../controls";
+import type { Snapshot } from "../src/desktop/controls";
 import { el } from "./elements";
-import { engineLabel } from "../catalog";
+import { engineLabel } from "../src/shared/catalog";
 export function renderActivity(entries: Snapshot["recent"]) {
   const body = document.querySelector<HTMLTableSectionElement>("#recent")!;
   body.closest("table")!.hidden = !entries.length;

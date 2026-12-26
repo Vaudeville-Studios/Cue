@@ -1,4 +1,4 @@
-import type { Snapshot, Operation } from "../controls";
+import type { Snapshot, Operation } from "../src/desktop/controls";
 import {
   family,
   engineLabel,
@@ -6,7 +6,7 @@ import {
   catalog,
   engineNames,
   type Engine,
-} from "../catalog";
+} from "../src/shared/catalog";
 import { el } from "./elements";
 const port = el("serverPort") as HTMLInputElement,
   key = el("serverKey") as HTMLInputElement;

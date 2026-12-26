@@ -1,6 +1,6 @@
 import { basename, join } from "node:path";
 import { NtExecutable, NtExecutableResource, Resource } from "resedit";
-import { brand } from "../brand";
+import { brand } from "../src/shared/brand";
 import { version } from "../package.json";
 
 if (process.platform === "win32") {

@@ -1,6 +1,6 @@
 {
   "exclude": ["scripts/windows-brand.ts"],
-  "include": ["*.ts", "ui/page.ts", "scripts/*.ts", "design/*.ts"],
+  "include": ["electrobun.config.ts", "src/**/*.ts", "tests/**/*.ts", "ui/page.ts", "scripts/*.ts", "design/*.ts"],
   "compilerOptions": {
     "paths": {
       "electrobun/main/*": ["./.hutch/devkit/api/sdks/main/entries/*"]
