@@ -57,3 +57,21 @@ export function fixture() {
   }
   return { trust, headers, management, generation, options };
 }
+
+export function relayApi(auth:ReturnType<typeof fixture>,url:()=>string){
+  return (
+    account: string,
+    path: string,
+    b?: object,
+    signal?: AbortSignal,
+    token?: string,
+  ) =>
+    fetch(url() + path, {
+      method: b ? "POST" : "GET",
+      headers: token
+        ? { "content-type":"application/json", authorization: "Bearer " + token }
+        : auth.headers(account, path, JSON.stringify(b)),
+      body: JSON.stringify(b),
+      signal,
+    });
+}

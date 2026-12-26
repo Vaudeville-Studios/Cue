@@ -1,3 +1,4 @@
+import { revocationNotice, type RevocationNotice } from "./revocation";
 import { admission, clientAddress, safetyBytes } from "./admission";
 import { enrollment } from "./enrollment";
 import { safety } from "./safety";
@@ -30,6 +31,7 @@ export function gateway(
   port = 0,
   settings: z.input<typeof policy> = {},
   hostname: "127.0.0.1" | "0.0.0.0" = "127.0.0.1",
+  notify?: RevocationNotice,
 ) {
   const config = policy.parse(settings),
     bytes = config.limits.requestKiB * KiB;
@@ -58,6 +60,16 @@ export function gateway(
     for (const [k, v] of pending)
       if (v.expires <= Date.now()) pending.delete(k);
   }, 60000);
+  async function revoked(pin?: { account?: string; id: string }) {
+    if (config.privateMode && notify && pin?.account) {
+      try {
+        await notify({ relay_alias: pin.account, device_id: pin.id });
+      } catch {
+        console.warn("Cue key cleanup deferred to scheduled reconciliation.");
+      }
+    }
+    return Response.json({ revoked: true });
+  }
   const server = Bun.serve<Connection>({
     port,
     hostname,
@@ -188,8 +200,9 @@ export function gateway(
         if (!account && !scope && route === "GET /binding")
           return Response.json({ bound: !!device });
         if (!account && !scope && route === "DELETE /device" && !device) {
+          const offer = pending.get(token);
           pending.delete(token);
-          return Response.json({ revoked: true });
+          return revoked(offer);
         }
         if (device && route === "GET /connect") {
           if (peers.size >= config.sockets && !peers.has(device.id))
@@ -255,7 +268,7 @@ export function gateway(
                 removed = pending.delete(token);
             if (!removed && !config.privateMode) return denied();
           } else control.disconnect(target.id);
-          return Response.json({ revoked: true });
+          return revoked(device ?? undefined);
         }
         if (!account && !scope) return denied();
         if (route === "POST /bindings" && account) {
@@ -447,6 +460,7 @@ export function startRelay(env: NodeJS.ProcessEnv, railway = false) {
     port,
     settings,
     railway ? "0.0.0.0" : "127.0.0.1",
+    revocationNotice(env, fetch),
   );
 }
 if (import.meta.main) console.log(startRelay(process.env).url);

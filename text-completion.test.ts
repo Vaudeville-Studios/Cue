@@ -84,3 +84,21 @@ test("text mode rejects chat responses, never retries another endpoint", async (
   ).rejects.toThrow();
   expect(calls).toBe(1);
 });
+
+test("missing Text endpoint identifies status and mode without disclosing the body", async () => {
+  const engine = await configureTestEngines(
+    adapters(async () => new Response("private text", { status: 404 })),
+  );
+  await expect(
+    engine.generate(
+      job,
+      new AbortController().signal,
+      async () => {},
+      64,
+      "text",
+    ),
+  ).rejects.toMatchObject({
+    message:
+      "Text returned HTTP 404 at /v1/completions. Check the port, model and completion mode in Cue.",
+  });
+});

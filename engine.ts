@@ -1,3 +1,4 @@
+import { EngineFailure, type EngineIssue } from "./engine-issue";
 import { applySamplers, type Sampling } from "./samplers";
 import { completionBody, transcriptWriter } from "./text-completion";
 import { localDefaults } from "./desktop-policy";
@@ -39,6 +40,7 @@ const event = z.object({
 async function* batches(
   response: EngineResponse,
   maxKiB = defaults.responseKiB,
+  fail?: (reason: EngineIssue["reason"]) => never,
 ) {
   if (response.status !== 200 || !response.body)
     throw Error("Engine unavailable");
@@ -46,8 +48,10 @@ async function* batches(
     size = 0;
   const decoder = new TextDecoder("utf-8", { fatal: true });
   for await (const chunk of response.body) {
-    if ((size += chunk.length) > maxKiB * KiB)
+    if ((size += chunk.length) > maxKiB * KiB) {
+      if (fail) fail("response_size");
       throw Error("Response too large");
+    }
     const parts = decoder.decode(chunk, { stream: true }).split("\n");
     if (parts.length === 1) {
       buffer += parts[0];
@@ -161,25 +165,31 @@ export function adapters(
     body = chat.parse(body);
     const engine = model.parse(body.model).split("/")[0] as Engine;
     const raw = mode === "text";
+    const { port } = local.lookup(engine);
+    const fail = (reason: EngineIssue["reason"]): never => {
+      throw new EngineFailure({ mode, reason }, port);
+    };
     const sampled = applySamplers(body, sampling);
+    if ((sampling?.min_length ?? 0) > sampled.max_tokens) fail("limits");
     const payload = JSON.stringify({
       ...(raw ? completionBody(sampled) : sampled),
       model: localId(body.model),
       stream: true,
       stream_options: { include_usage: true },
     });
-    if (Buffer.byteLength(payload) > requestKiB * KiB)
-      throw Error("Request too large");
+    if (Buffer.byteLength(payload) > requestKiB * KiB) fail("request_size");
     const output = raw ? transcriptWriter(write, sampling?.stop) : undefined;
     const res = await call(engine, raw ? "/completions" : "/chat/completions", {
       method: "POST",
       signal,
       headers: { "content-type": "application/json" },
       body: payload,
-    });
+    }).catch(() => fail("offline"));
+    if (res.status !== 200) fail(res.status);
+    if (!res.body) fail("incomplete");
     let reason: z.infer<typeof finish> | undefined,
       stats: z.infer<typeof usage> | undefined;
-    for await (const lines of batches(res, maxKiB)) {
+    for await (const lines of batches(res, maxKiB, fail)) {
       signal.throwIfAborted();
       let text = "",
         done = false;
@@ -190,17 +200,30 @@ export function adapters(
           done = true;
           break;
         }
-        const frame = event.parse(JSON.parse(data));
+        let parsed: unknown;
+        try {
+          parsed = JSON.parse(data);
+        } catch {
+          return fail("invalid");
+        }
+        const decoded = event.safeParse(parsed);
+        if (!decoded.success)
+          return fail(
+            z.object({ error: z.object({}) }).safeParse(parsed).success
+              ? "stream"
+              : "invalid",
+          );
+        const frame = decoded.data;
         if (frame.usage) stats = frame.usage;
         const choice = frame.choices[0];
         if (!choice) continue;
-        if (reason) throw Error("Unexpected choice after finish");
+        if (reason) fail("format");
         if (
           raw
             ? choice.delta != null || choice.text == null
             : choice.text != null
         )
-          throw Error("Unexpected completion format");
+          fail("format");
         text += raw ? choice.text! : (choice.delta?.content ?? "");
         if (choice.finish_reason) reason = choice.finish_reason;
       }
@@ -208,7 +231,7 @@ export function adapters(
       if (done) break;
     }
     signal.throwIfAborted();
-    if (!reason) throw Error("Incomplete generation");
+    if (!reason) return fail("incomplete");
     if (output) await output("", true);
     return { reason, usage: stats };
   }

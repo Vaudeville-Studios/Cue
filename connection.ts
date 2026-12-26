@@ -1,3 +1,4 @@
+import { EngineFailure } from "./engine-issue";
 import { readJson } from "./sdk/src/response";
 import { openJob } from "./sealed";
 import { fifo } from "./fifo";
@@ -25,7 +26,7 @@ export function connect(
   activity: (
     result: Snapshot["recent"][number]["result"],
     ms: number,
-    stats: { engine?: string; waitMs: number; tps?: number },
+    stats: { detail?: string; engine?: string; waitMs: number; tps?: number },
   ) => void,
   local: Budget = defaults,
   report?: (remote: Budget) => void,
@@ -178,6 +179,7 @@ export function connect(
         let started: number | undefined, tps: number | undefined;
         let result: Snapshot["recent"][number]["result"] = "Completed";
         let accepted = false;
+        let detail: string | undefined;
         try {
           if (authorization) {
             const issued = await waitForIssue(msg.proof, expires, job.signal);
@@ -231,15 +233,26 @@ export function connect(
               send({ op: "delta", id, session, text });
             });
           const mode = textModels.includes(resolved) ? "text" : "chat";
-          const end = await engine.generate(
-            { ...(sealed?.body ?? body), model: resolved },
-            job.signal,
-            sealed ? async (text) => write(await sealed.seal({ text })) : write,
-            limits.responseKiB,
-            mode,
-            limits.requestKiB,
-            sealed?.sampling?.[mode],
-          );
+          const end = await engine
+            .generate(
+              { ...(sealed?.body ?? body), model: resolved },
+              job.signal,
+              sealed
+                ? async (text) => write(await sealed.seal({ text }))
+                : write,
+              limits.responseKiB,
+              mode,
+              limits.requestKiB,
+              sealed?.sampling?.[mode],
+            )
+            .catch(async (error) => {
+              if (error instanceof EngineFailure && !job.signal.aborted) {
+                detail = error.message + " Local port " + error.port + ".";
+                if (sealed)
+                  await write(await sealed.seal({ failure: error.issue }));
+              }
+              throw error;
+            });
           job.signal.throwIfAborted();
           const elapsed = Date.now() - started;
           if (end.usage && elapsed > 0)
@@ -268,6 +281,7 @@ export function connect(
           job.abort();
           (await slot)?.();
           activity(result, Date.now() - start, {
+            detail,
             engine: accepted ? resolved.split("/")[0] : undefined,
             waitMs: (started ?? Date.now()) - start,
             tps,

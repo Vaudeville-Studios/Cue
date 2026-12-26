@@ -80,3 +80,11 @@ POST bodies must be fixed-length application/json in strict UTF-8 without conten
 ## Generation settings
 
 The optional profiles field inside the encrypted job carries only the selected mode and its enabled sampler values. RoleCall resolves the mode from the private inventory. Cue checks it against the shared route and validates values with samplers.ts. An absent profile keeps legacy scene settings. An empty profile uses engine defaults except for the bounded output length and default Text stops. Explicit stops replace those request stops. Local Text role filtering remains active. Install a compatible desktop before sending profiles because older builds reject unknown encrypted fields.
+
+A verified response can include a terminal encrypted failure frame with sequence and failure containing mode and reason. Reason is an HTTP status or a predefined category. RoleCall rejects other fields. The relay still receives the generic engine_failed event. Engine bodies and local ports are never included in failure frames.
+
+## Desktop revocation
+
+The private relay removes the binding and closes the session before notifying RoleCall. For a claimed pending offer it deletes the offer first. The notification contains only relay_alias and device_id. RoleCall confirms absence using the signed /bindings operation before removing the matching public key and disconnect queue entry. A live binding prevents deletion. A notification timeout or failure never restores access. The independent scheduled reconciliation retries missed cleanup after the confirmation window.
+
+Set CUE_PAIRING_ORIGIN on the relay and the same dedicated CUE_REVOCATION_SECRET on the relay and RoleCall. Keep it separate from CUE_CLEANUP_SECRET and out of desktop builds. Deploy the RoleCall receiver before enabling notifications. Without this secret only scheduled reconciliation runs.

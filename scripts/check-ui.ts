@@ -283,6 +283,16 @@ try {
   assert(await page.isDisabled("#start"));
   assert.equal(await page.textContent("#start"),"Sharing 1 model");
   await page.unroute(app.url.split("#")[0]);
+  const activityUrl=app.url.split("#")[0];
+  await page.route(activityUrl,async route=>{
+    if(route.request().method()!=="POST")return route.continue();
+    const response=await route.fetch();
+    const json=await response.json();
+    json.recent=[{time:"18:10",result:"Engine failed",ms:1100,engine:"ollama",detail:"Text returned HTTP 404 at /v1/completions. Check the port, model and completion mode in Cue. Local port 57777."}];
+    await route.fulfill({response,json});
+  });
+  await page.locator("#recent .engine-detail").filter({hasText:"HTTP 404"}).waitFor({timeout:5000});
+  await page.unroute(activityUrl);
   const mode = page.locator(".model-row").filter({has:page.locator("input:checked")});
   await mode.getByRole("button",{name:"Text"}).click();
   assert(await choice.isChecked());

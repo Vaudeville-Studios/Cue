@@ -98,6 +98,7 @@ export type Snapshot = {
   counts?: { active: number; waiting: number };
   recent: {
     engine?: string;
+    detail?: string;
     waitMs?: number;
     tps?: number;
     time: string;

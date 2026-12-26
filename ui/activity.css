@@ -108,3 +108,5 @@
     height: 0.75rem;
   }
 }
+
+#activity .engine-detail { margin-top: var(--space); line-height: 1.5; color: var(--muted); }

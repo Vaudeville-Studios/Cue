@@ -15,7 +15,7 @@ import { test, expect } from "bun:test";
 import { gateway } from "./gateway";
 import { desktop } from "./desktop";
 import { adapters } from "./engine";
-import { fixture as signingFixture } from "./scripts/fixture";
+import { fixture as signingFixture, relayApi } from "./scripts/fixture";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -35,7 +35,11 @@ async function exercise(privateMode: boolean) {
   const path = join(tmp, "test.sqlite"),
     auth = signingFixture();
   const settings = { privateMode, limits: { ...defaults, parallel: 2 } };
-  let g = gateway(path, "RoleCall", auth.trust, 0, settings);
+  const notices:{relay_alias:string;device_id:string}[]=[];
+  let g = gateway(path, "RoleCall", auth.trust, 0, settings,"127.0.0.1",async pin=>{
+    notices.push(pin);
+    throw Error("RoleCall offline");
+  });
   const pins = new Map<string, string>();
   const admin = management(auth.options(auth.management, () => g.url)),
     worker = generation({
@@ -48,21 +52,7 @@ async function exercise(privateMode: boolean) {
     direct(fixture.url.origin + new URL(url).pathname, init),
   );
   await configureTestEngines(engine);
-  const api = (
-    account: string,
-    path: string,
-    b?: object,
-    signal?: AbortSignal,
-    token?: string,
-  ) =>
-    fetch(g.url + path, {
-      method: b ? "POST" : "GET",
-      headers: token
-        ? { "content-type":"application/json", authorization: "Bearer " + token }
-        : auth.headers(account, path, JSON.stringify(b)),
-      body: JSON.stringify(b),
-      signal,
-    });
+  const api = relayApi(auth,()=>g.url);
   async function enroll(account: string, existing = 0) {
     let locked = true;
     let value: string | null = null;
@@ -238,6 +228,10 @@ async function exercise(privateMode: boolean) {
       await expect(stream.next()).rejects.toThrow();
       expect(await admin.models(owner)).toEqual([]);
       expect(await admin.models(other)).toHaveLength(1);
+      expect(notices).toEqual([]);
+      await second.local("revoke");
+      expect(await admin.devices(other)).toEqual([]);
+      expect(notices).toEqual([{relay_alias:other,device_id:textDevice.id}]);
       return;
     }
     const a = await enroll("alice"),

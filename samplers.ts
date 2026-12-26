@@ -95,8 +95,6 @@ export function applySamplers(body: Chat, input?: Sampling) {
     body.max_tokens,
     selected.max_tokens ?? body.max_tokens,
   );
-  if ((selected.min_length ?? 0) > max_tokens)
-    throw Error("Minimum length exceeds output limit");
   return {
     ...selected,
     model: body.model,

@@ -116,3 +116,7 @@ Use **Check & download update** or enter `update` in the terminal and check `sta
 **Reset Cue** under Startup and sharing requires confirmation. It pauses sharing and revokes the pending or active connection before removing local settings, including saved engine credentials and sign-in startup. Retry online if revocation fails. Installed models, chats, administrator policy and replay protection remain intact.
 
 For local generation, use the Chat Completion or Text Completion tab in RoleCall Generation to customize sampling separately for each format. The mode selected when sharing in Cue determines which settings apply. See PROTOCOL.md for compatibility and limits.
+
+Recent activity identifies the completion endpoint, local port and HTTP status when an engine rejects a request. For a 404 check the saved port, model and Chat or Text mode. Editing a saved engine replaces its settings. Use Add another instance to keep two ports for the same engine.
+
+Disconnect and revoke closes the relay session and removes local authorization. A configured relay asks RoleCall to erase the corresponding public key immediately. Scheduled cleanup reconciles missed notifications. Reconnecting requires fresh pairing. See PROTOCOL.md for deployment settings.

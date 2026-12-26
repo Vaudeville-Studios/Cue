@@ -1,3 +1,4 @@
+import { revocationNotice } from "./revocation";
 import { cleanup } from "./scripts/cleanup";
 import { test, expect } from "bun:test";
 import { gateway, startRelay } from "./gateway";
@@ -61,4 +62,33 @@ test("cleanup uses a dedicated credential and requires a matching receipt", asyn
   await expect(cleanup({ CRON_SECRET: "other" }, send(1))).rejects.toThrow(
     "Missing cleanup credential",
   );
+});
+
+test("revocation sends only the exact alias and device to the configured cleanup route", async () => {
+  const pin = { relay_alias: "1".repeat(64), device_id: crypto.randomUUID() };
+  let calls = 0;
+  const send = Object.assign(
+    async (url: unknown, init?: RequestInit) => {
+      calls++;
+      expect(url).toBe("https://fixture.example.org/api/cron/cue-cleanup");
+      expect(init?.method).toBe("POST");
+      expect(init?.redirect).toBe("error");
+      expect(init?.signal).toBeDefined();
+      expect(new Headers(init?.headers).get("authorization")).toBe(
+        "Bearer dedicated",
+      );
+      expect(JSON.parse(String(init?.body))).toEqual(pin);
+      return new Response(null, { status: 204 });
+    },
+    { preconnect: fetch.preconnect },
+  );
+  const notify = revocationNotice(
+    {
+      CUE_PAIRING_ORIGIN: "https://fixture.example.org",
+      CUE_REVOCATION_SECRET: "dedicated",
+    },
+    send,
+  );
+  await notify!(pin);
+  expect(calls).toBe(1);
 });
