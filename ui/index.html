@@ -17,7 +17,11 @@
           <span id="mark">%%mark%%</span>
           <span id="appName">%%name%%</span>
         </h1>
-        <span id="computer"></span><button id="quit">Quit %%name%%</button>
+        <span id="computer"></span><div id="caption">
+          <button id="minimize" aria-label="Minimize"><svg viewBox="0 0 24 24"><path d="M5 12H19"/></svg></button>
+          <button id="maximize" aria-label="Maximize or restore"><svg viewBox="0 0 24 24"><path d="M6 6H18V18H6Z"/></svg></button>
+          <button id="quit" aria-label="Quit %%name%%"><span>Quit %%name%%</span><svg viewBox="0 0 24 24"><path d="M6 6L18 18M6 18L18 6"/></svg></button>
+        </div>
       </header>
       <section class="stage">
         <div class="description">
@@ -36,7 +40,7 @@
         <div class="side">
           <section>
             <h2>%%icon:Pair%%<span id="platform">Connect an account</span></h2>
-            <p id="relay"></p>
+            <p id="relay" data-page="%%pairingPage%%"></p>
             <p id="account" role="status"></p>
             <div class="pairActions">
               <button class="primary" id="pairBrowser" hidden>

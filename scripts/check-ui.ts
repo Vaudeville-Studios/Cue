@@ -54,6 +54,8 @@ function launch() {
     engine,
     {
       preferencesDir,
+      pairingPage: "https://example.org/cue",
+      windowAction: (name) => chromeActions.push(name),
       startup: {
         read: () => login,
         set: (v) => {
@@ -75,6 +77,7 @@ function launch() {
     },
   );
 }
+const chromeActions: string[] = [];
 let app = await launch();
 try {
   const page = await browser.newPage({
@@ -87,6 +90,15 @@ try {
   await page.goto(app.url);
   await page.getByText("Downloads unavailable in this build.").waitFor();
   assert.ok(await page.locator("#update").isDisabled());
+  assert.equal(await page.innerText("#relay"), "https://example.org/cue");
+  for (const selector of ["#minimize", "#maximize", "header h1"])
+    await Promise.all([
+      page.waitForResponse(
+        (r) => r.status() === 204 && !!r.request().headers()["x-window"],
+      ),
+      page.click(selector),
+    ]);
+  assert.deepEqual(chromeActions, ["minimize", "maximize", "drag"]);
   assert.equal(
     await page.evaluate(
       "document.fonts.ready.then(()=>[...document.fonts].filter(f=>f.status==='loaded').length)",

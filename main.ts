@@ -1,4 +1,4 @@
-import { windowIcon } from "./window-icon";
+import { windowIcon, beginDrag } from "./window-icon";
 import { vault } from "./vault";
 import { brand } from "./brand";
 // Electrobun runs the control window separately from the local inference service.
@@ -36,6 +36,9 @@ async function launch() {
         : "views://cue.png",
     template: false,
   });
+  const pairingPage = PAIRING_ORIGIN && PAIRING_ORIGIN + "/cue";
+  const windows = process.platform === "win32";
+  let frame: BrowserWindow | undefined;
   let shutdown: (() => void) | undefined;
   const app = await desktop(RELAY_ORIGIN, vault(RELAY_ORIGIN), engines, {
     policy,
@@ -45,8 +48,18 @@ async function launch() {
     launcher: installedEngines(policy.launcherMs),
     startup: BuildConfig.getSync().isPackaged ? installedStartup() : undefined,
     preferencesDir: join(paths.userData, "choices"),
-    openPairing: PAIRING_ORIGIN
-      ? (code) => openExternal(PAIRING_ORIGIN + "/cue#" + code)
+    windowAction: windows
+      ? (name) => {
+          if (!frame) return;
+          if (name === "drag") beginDrag(frame.ptr);
+          else if (name === "minimize") frame.minimize();
+          else if (frame.isMaximized()) frame.unmaximize();
+          else frame.maximize();
+        }
+      : undefined,
+    pairingPage,
+    openPairing: pairingPage
+      ? (code) => openExternal(pairingPage + "#" + code)
       : undefined,
     onClose: () => {
       shutdown?.();
@@ -61,10 +74,11 @@ async function launch() {
         title: brand.name,
         url: app.url,
         sandbox: true,
+        titleBarStyle: windows ? "hiddenInset" : "default",
         frame: { width: 1000, height: 780 },
       });
-      if (process.platform === "win32")
-        windowIcon(window.ptr, join(RESOURCES_FOLDER, "app.ico"));
+      frame = window;
+      if (windows) windowIcon(window.ptr, join(RESOURCES_FOLDER, "app.ico"));
       return window;
     },
     app,

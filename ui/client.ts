@@ -1,3 +1,4 @@
+import { bindCaption } from "./caption";
 import { spotlight } from "./spotlight";
 import { engineLabel } from "../catalog";
 import { el } from "./elements";
@@ -28,6 +29,7 @@ function limits() {
 }
 const start = document.querySelector<HTMLButtonElement>("#start")!;
 const auth = location.hash.slice(1) || sessionStorage.getItem("control");
+if (auth) bindCaption(auth);
 if (auth) sessionStorage.setItem("control", auth);
 history.replaceState(null, "", "/");
 let minutes: number = pairingMinutes;
@@ -258,7 +260,9 @@ function render(data: Snapshot) {
   el("help").hidden = !connected || !data.models.length;
   el("activity").hidden =
     !connected || (!data.shared.length && !data.recent.length);
-  el("relay").textContent = data.url || "Offline preview";
+  const page = el("relay").dataset.page;
+  el("relay").textContent = !data.url ? "Offline preview" :
+    page?.startsWith("https") ? decodeURIComponent(page) : data.url;
 
   el("shared").textContent = data.shared.length
     ? "Enabled for " +
@@ -325,7 +329,7 @@ async function act(
   }
   busy = true;
   const controls = document.querySelectorAll<HTMLButtonElement>(
-    "button:not(#quit):not(#pause):not(#cancel):not(dialog button)",
+    "button:not(#caption button):not(#pause):not(#cancel):not(dialog button)",
   );
   if (op !== "status") {
     el("err").textContent = "";

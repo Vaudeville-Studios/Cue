@@ -8,6 +8,12 @@ export async function desktop(...args: Parameters<typeof cueService>) {
   const [url, vault, engine, options = {}] = args;
   const { policy = localDefaults, port = 0 } = options;
   const admin = secret();
+  const page = html
+    .replace(
+      "<body>",
+      options.windowAction ? '<body class="native">' : "<body>",
+    )
+    .replace("%%pairingPage%%", encodeURIComponent(options.pairingPage ?? ""));
   let busy = false;
   const { execute, close, pause, cancel } = await cueService(
     url,
@@ -29,7 +35,7 @@ export async function desktop(...args: Parameters<typeof cueService>) {
       if (req.headers.get("host") !== server.url.host)
         return new Response(null, { status: 403 });
       if (req.method === "GET" && req.url === server.url.href)
-        return new Response(html, {
+        return new Response(page, {
           headers: {
             "content-type": "text/html;charset=utf-8",
             "content-security-policy":
@@ -51,6 +57,18 @@ export async function desktop(...args: Parameters<typeof cueService>) {
       )
         return new Response(null, { status: 403 });
 
+      const windowAction = req.headers.get("x-window");
+      if (windowAction !== null) {
+        if (
+          !options.windowAction ||
+          (windowAction !== "minimize" &&
+            windowAction !== "maximize" &&
+            windowAction !== "drag")
+        )
+          return new Response(null, { status: 400 });
+        options.windowAction(windowAction);
+        return new Response(null, { status: 204 });
+      }
       if (req.headers.get("x-stop") === "pause") {
         pause();
         return Response.json({ ok: true });

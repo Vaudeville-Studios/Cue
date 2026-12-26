@@ -103,6 +103,8 @@ export type DesktopOptions = {
   launcher?: Launcher;
   policy?: typeof localDefaults;
   port?: number;
+  pairingPage?: string;
+  windowAction?: (name: "minimize" | "maximize" | "drag") => void;
   onClose?: () => void;
   trayAvailable?: boolean | (() => boolean);
   preferencesDir?: string;

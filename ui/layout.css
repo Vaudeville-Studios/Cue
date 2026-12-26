@@ -301,3 +301,30 @@ section {
     grid-template-columns: minmax(17rem, 28%) minmax(0, 1fr);
   }
 }
+
+body:not(.native) :is(#minimize, #maximize, #quit svg),
+.native #quit span { display: none; }
+.native header {
+  position: sticky;
+  z-index: 2;
+  top: 0;
+  user-select: none;
+  background: linear-gradient(100deg, var(--account-fill), var(--canvas) 45%);
+  padding-block: 0;
+  padding-right: 0;
+}
+.native #caption { display: flex; margin-left: auto; }
+.native #caption button {
+  width: 3rem;
+  height: 3.25rem;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--paper);
+}
+.native #caption button:hover { background: var(--raised); }
+.native #caption #quit:hover { background: var(--brand); }
+.native #caption svg { width: 1.25rem; fill: none; stroke: currentColor; stroke-width: 1.5; }
+.native #spotlight { top: 3.25rem; }
