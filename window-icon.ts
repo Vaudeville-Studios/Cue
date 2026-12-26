@@ -22,6 +22,16 @@ export function windowIcon(handle: Pointer | null, path: string) {
     } = user.symbols;
     GetWindowThreadProcessId(handle, ptr(owner));
     if (owner[0] !== process.pid) return;
+    // Windows 11 applies its own corner mask even with a custom title bar.
+    const dwm = dlopen("dwmapi.dll", {
+      DwmSetWindowAttribute: { args: ["ptr", "u32", "ptr", "u32"], returns: "i32" },
+    });
+    try {
+      const noRounding = new Uint32Array([1]);
+      dwm.symbols.DwmSetWindowAttribute(handle, 33, ptr(noRounding), noRounding.byteLength);
+    } finally {
+      dwm.close();
+    }
     const file = Buffer.from(path + "\0", "utf16le");
     for (const [size, metric] of [
       [0, 49],

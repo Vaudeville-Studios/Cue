@@ -90,6 +90,7 @@ try {
   await page.goto(app.url);
   await page.getByText("Downloads unavailable in this build.").waitFor();
   assert.ok(await page.locator("#update").isDisabled());
+  assert.equal(await page.innerText("#computer"), "");
   assert.equal(await page.innerText("#relay"), "https://example.org/cue");
   for (const selector of ["#minimize", "#maximize", "header h1"])
     await Promise.all([

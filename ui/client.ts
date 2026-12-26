@@ -241,7 +241,7 @@ function render(data: Snapshot) {
     : data.url
       ? "Connect an account"
       : "Discovery only";
-  el("computer").textContent = data.name;
+  el("computer").textContent = data.account || waiting ? data.name : "";
   const status =
     !data.account && data.state === "Paused"
       ? data.url
