@@ -13,7 +13,7 @@ A desktop companion, a [headless terminal app](docs/terminal.md) and a separatel
 3. Select **Pair with Cue**. Check the account and compare all four groups of the verification code on both screens. Only select **Codes match** and approve on the PC if they agree. Otherwise cancel and start over. If you had to sign in first, use the manual code if the browser lost it.
 4. Select the models you want to share, choose generation limits and choose **Share selected models**. Applying changes stops any active request. The pairing page checks for that computer's models for up to five minutes.
 5. Select a local model in RoleCall. Keep the PC awake. The app remembers your model choices and limits for this pairing. Each launch starts paused.
-6. Pause to stop serving, cancel one job, or revoke to forget the association. With a tray available, closing the window leaves sharing active. Use **Open Cue** in the tray to return, or **Quit Cue** to stop the desktop process. Without a tray, closing the window exits.
+6. Pause to stop serving, cancel one job, or revoke to forget the association. Closing the window exits. To keep sharing, minimize or choose **Hide window** from the tray. Use **Open Cue** in the tray to return, or **Quit Cue** to stop the desktop process.
 
 ### Integrating another site
 
@@ -79,7 +79,7 @@ bun run dev
 
 For hosted testing put the relay behind a trusted HTTPS reverse proxy with WebSocket upgrades, streaming without buffering, a timeout above 125 seconds, ingress limits and sanitized logs. Use a single instance with persistent storage. Set CUE_INVENTORY_PUBLIC to the platform inventory P-256 SPKI public key as base64 DER. Set CUE_GENERATION_PUBLIC to the same base64 Ed25519 public key used by the gateway. Set BRIDGE_URL to the exact public HTTPS origin without trailing slash in a build shell and run `bun run package`. To enable the browser handoff, also set CUE_PAIRING_ORIGIN to the trusted HTTPS web app origin that serves /cue. The desktop constructs the link from that build setting. No platform private keys belong in the desktop build. RoleCall independently requires HTTPS.
 
-The Windows canary build produces `artifacts/canary-win-x64-Cue-Setup-canary.zip`. It contains an unsigned installer for private testing. A build without BRIDGE_URL cannot pair. Automatic updates are disabled. Do not distribute the intermediate files in dist. Quit and revoke before uninstalling.
+The Windows package build produces `artifacts/win-x64-Cue-Setup.zip`. It contains an unsigned installer for private testing. A build without BRIDGE_URL cannot pair. Automatic updates are disabled. Do not distribute the intermediate files in dist. Quit and revoke before uninstalling.
 
 ## Review
 

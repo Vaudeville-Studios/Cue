@@ -1,4 +1,5 @@
 {
+  "exclude": ["scripts/windows-brand.ts"],
   "include": ["*.ts", "ui/page.ts", "scripts/*.ts", "design/*.ts"],
   "compilerOptions": {
     "paths": {

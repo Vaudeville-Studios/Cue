@@ -29,26 +29,17 @@ export function attachShell(
     }
     const window = create();
     current = window;
-    window.on("will-close", (event) => {
-      if (
-        !quitting &&
-        tray.visible &&
-        event &&
-        typeof event === "object" &&
-        "response" in event
-      ) {
-        Object.assign(event, { response: { allow: false } });
-        window.hide();
-      }
-    });
     window.on("close", () => {
       if (current !== window) return;
       current = undefined;
-      if (!tray.visible && !quitting) app.close();
+      if (quitting) return;
+      quitting = true;
+      app.close();
     });
   }
   const commands = [
     { label: `Open ${brand.name}`, run: open },
+    { label: "Hide window", run: () => current?.hide() },
     { label: "Pause sharing", run: app.pause },
     { label: "Cancel generation", run: app.cancel },
     { label: `Quit ${brand.name}`, run: app.close },

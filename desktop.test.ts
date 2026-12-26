@@ -24,6 +24,26 @@ test("discovery offers each local model once and never offers cloud aliases", as
   );
   try {
     const url = new URL(app.url);
+    const webview = (headers: Record<string, string>) =>
+      fetch(url.origin, {
+        method: "POST",
+        headers: {
+          authorization: "Bearer " + url.hash.slice(1),
+          referer: url.origin + "/",
+          "sec-fetch-site": "same-origin",
+          ...headers,
+        },
+        body: JSON.stringify({ op: "status" }),
+      });
+    const invalidHeaders: Record<string, string>[] = [
+      { origin: "null" },
+      { referer: "https://example.org/" },
+      { "sec-fetch-site": "cross-site" },
+      { authorization: "Bearer invalid" },
+    ];
+    for (const invalid of invalidHeaders)
+      expect((await webview(invalid)).status).toBe(403);
+    expect((await webview({})).status).toBe(200);
     const response = await fetch(url.origin, {
       method: "POST",
       headers: {

@@ -37,9 +37,16 @@ export async function desktop(...args: Parameters<typeof cueService>) {
             "cache-control": "no-store",
           },
         });
+      // Windows WebView2 can omit Origin on same-origin POSTs.
+      const origin = req.headers.get("origin");
+      const local =
+        origin === null
+          ? req.headers.get("sec-fetch-site") === "same-origin" &&
+            req.headers.get("referer") === server.url.href
+          : origin === server.url.origin;
       if (
         req.method !== "POST" ||
-        req.headers.get("origin") !== server.url.origin ||
+        !local ||
         req.headers.get("authorization") !== "Bearer " + admin
       )
         return new Response(null, { status: 403 });
@@ -51,6 +58,9 @@ export async function desktop(...args: Parameters<typeof cueService>) {
       if (req.headers.get("x-stop") === "cancel") {
         cancel();
         return Response.json({ ok: true });
+      }
+      if (req.headers.get("x-stop") === "quit") {
+        return Response.json(await execute({ op: "quit" }));
       }
       if (busy) return new Response(null, { status: 409 });
       busy = true;

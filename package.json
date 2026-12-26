@@ -1,10 +1,10 @@
 {
   "name": "cue",
-  "version": "0.1.0-preview",
+  "version": "0.1.1-preview",
   "license": "AGPL-3.0-or-later",
   "type": "module",
   "scripts": {
-    "check": "tsc --noEmit && tsc -p ui",
+    "check": "tsc --noEmit && tsc -p ui && tsc -p scripts",
     "review": "bun design/review.ts && node design/check.mjs",
     "package:cli": "bun --no-env-file scripts/build-cli.ts",
     "check:ui": "bun scripts/check-ui.ts",
@@ -22,6 +22,7 @@
     "electrobun": "2.0.8",
     "playwright": "1.59.1",
     "prettier": "^3.10.3",
+    "resedit": "3.1.1",
     "typescript": "^7.1.2"
   }
 }

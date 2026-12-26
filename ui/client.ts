@@ -1,3 +1,4 @@
+import { spotlight } from "./spotlight";
 import { engineLabel } from "../catalog";
 import { el } from "./elements";
 import { renderActivity } from "./activity";
@@ -15,6 +16,7 @@ import {
 } from "../limits";
 type Account = z.infer<typeof identity> & { comparison?: string };
 
+spotlight();
 const appName = el("appName").textContent!;
 const limit = document.querySelector<HTMLInputElement>("#limit")!;
 const input = (key: keyof typeof defaults) =>
@@ -216,7 +218,7 @@ function render(data: Snapshot) {
       "Pairing could not be confirmed. Disconnect and revoke, then request a new code.";
   if (!data.account) el("api").textContent = "";
   el("closing").textContent = data.trayAvailable
-    ? `Close the window to keep ${appName} running in the tray. Quit ${appName} stops sharing and exits.`
+    ? `Minimize to keep sharing. Closing this window stops ${appName}.`
     : `System tray unavailable. Closing the window stops ${appName}.`;
   el("engineStartup").hidden = data.engineStartup === undefined;
   el("engineStartup").setAttribute(
@@ -291,7 +293,7 @@ function render(data: Snapshot) {
 }
 async function request<T>(op: Operation, fields: object = {}): Promise<T> {
   const headers = new Headers({ Authorization: "Bearer " + auth });
-  if (op === "pause" || op === "cancel") headers.set("X-Stop", op);
+  if (op === "pause" || op === "cancel" || op === "quit") headers.set("X-Stop", op);
   const r = await fetch("/", {
     method: "POST",
     headers,
@@ -316,14 +318,14 @@ async function act(
     }
     return;
   }
-  if (busy) {
+  if (busy && op !== "quit") {
     if (op !== "status" && !queued)
       queued = () => void act(op, engine, pauseRevision);
     return;
   }
   busy = true;
   const controls = document.querySelectorAll<HTMLButtonElement>(
-    "button:not(#pause):not(#cancel):not(dialog button)",
+    "button:not(#quit):not(#pause):not(#cancel):not(dialog button)",
   );
   if (op !== "status") {
     el("err").textContent = "";

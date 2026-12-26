@@ -14,7 +14,7 @@ await Bun.build({
   throw: true,
 });
 const result = Bun.spawnSync(
-  ["bunx", "electrobun", "build", dev ? "--env=dev" : "--env=canary"],
+  ["bunx", "electrobun", "build", dev ? "--env=dev" : "--env=stable"],
   { stdout: "inherit", stderr: "inherit" },
 );
 if (!result.success) process.exit(1);

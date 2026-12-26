@@ -1,0 +1,5 @@
+{
+  "extends": "../tsconfig.json",
+  "include": ["windows-brand.ts"],
+  "exclude": []
+}

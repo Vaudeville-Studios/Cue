@@ -1,3 +1,4 @@
+import { windowIcon } from "./window-icon";
 import { vault } from "./vault";
 import { brand } from "./brand";
 // Electrobun runs the control window separately from the local inference service.
@@ -55,13 +56,17 @@ async function launch() {
   });
   shutdown = attachShell(
     tray,
-    () =>
-      new BrowserWindow({
+    () => {
+      const window = new BrowserWindow({
         title: brand.name,
         url: app.url,
         sandbox: true,
         frame: { width: 1000, height: 780 },
-      }),
+      });
+      if (process.platform === "win32")
+        windowIcon(window.ptr, join(RESOURCES_FOLDER, "app.ico"));
+      return window;
+    },
     app,
   );
 }

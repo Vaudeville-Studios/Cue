@@ -43,11 +43,9 @@ function fixture(visible = true, menuFails = false) {
   return { actions, fire, click, stop, menu };
 }
 
-test("closing preserves sharing, tray restores the same minimized window and only runs explicit commands", async () => {
+test("tray restores the same minimized window and only runs explicit commands", async () => {
   const { actions, fire, click, stop } = fixture();
-  const event = { response: { allow: true } };
-  fire("will-close", event);
-  expect(event.response.allow).toBe(false);
+  await click("Hide window");
   await click(`Open ${brand.name}`);
   expect(actions).toEqual(["create", "hide", "show", "restore", "activate"]);
   fire("tray-clicked", { data: { action: "start" } });
@@ -63,11 +61,11 @@ test("closing preserves sharing, tray restores the same minimized window and onl
   expect(actions.at(-1)).toBe("quit");
 });
 
-test("a destroyed window can reopen, but losing the tray stops the service on close", async () => {
+test("closing the window exits even with a tray", async () => {
   const shell = fixture();
   shell.fire("close");
   await shell.click(`Open ${brand.name}`);
-  expect(shell.actions).toEqual(["create", "create"]);
+  expect(shell.actions).toEqual(["create", "quit"]);
   const fallback = fixture(false);
   fallback.fire("will-close", { response: undefined });
   fallback.fire("close");
