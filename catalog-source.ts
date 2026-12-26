@@ -6,7 +6,6 @@ export function definitions() {
   const definition = z.strictObject({
     label: z.string().regex(/^[a-zA-Z0-9 .+_-]+$/),
     port: z.int().min(1).max(65535),
-    automatic: z.boolean().default(false),
   });
   const result: Record<string, z.infer<typeof definition>> = {};
   for (const file of readdirSync(dir).sort()) {
@@ -17,8 +16,6 @@ export function definitions() {
     const row = definition.parse(
       JSON.parse(readFileSync(join(dir, file), "utf8")),
     );
-    if (row.automatic && !["lmstudio", "ollama"].includes(name))
-      throw Error("Additional engines must be opt-in");
     result[name] = row;
   }
   return result;

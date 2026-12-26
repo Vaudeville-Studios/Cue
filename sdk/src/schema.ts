@@ -15,6 +15,10 @@ export const label = z
   .min(1)
   .max(100)
   .regex(/^[^\p{C}]+$/u);
+export const computerName = label
+  .max(32)
+  .regex(/^[\p{L}\p{N}][\p{L}\p{M}\p{N} ._\-]{0,31}$/u)
+  .refine((value) => value === value.trim());
 export const outputLimit = positive;
 export const pairingCode = z.string().regex(/^[A-F0-9]{12}$/);
 const count = z.int().min(0);

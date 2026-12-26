@@ -1,4 +1,5 @@
 import { bindCaption } from "./caption";
+import { renderComputer, nickname } from "./computer";
 import { spotlight } from "./spotlight";
 import { engineLabel } from "../catalog";
 import { el } from "./elements";
@@ -178,6 +179,7 @@ function render(data: Snapshot) {
     retryUntil = Date.now() + data.launcherMs;
   if (JSON.stringify(snapshot?.recent) !== JSON.stringify(data.recent))
     renderActivity(data.recent);
+  renderComputer(data, waiting, snapshot);
   snapshot = data;
   if (data.account) {
     waiting = false;
@@ -241,7 +243,6 @@ function render(data: Snapshot) {
     : data.url
       ? "Connect an account"
       : "Discovery only";
-  el("computer").textContent = data.account || waiting ? data.name : "";
   const status =
     !data.account && data.state === "Paused"
       ? data.url
@@ -253,10 +254,9 @@ function render(data: Snapshot) {
     ["Online", "Generating"].includes(status),
   );
   const connected = paired(data);
-  el("panels").dataset.setup = String(!connected);
   el("modelTitle").textContent =
     connected && data.models.length ? "Choose models" : "Local engines";
-  el("models").hidden = !connected && !!data.url;
+  el("models").hidden = !data.engines.length || (!connected && !!data.url);
   el("help").hidden = !connected || !data.models.length;
   el("activity").hidden =
     !connected || (!data.shared.length && !data.recent.length);
@@ -328,8 +328,8 @@ async function act(
     return;
   }
   busy = true;
-  const controls = document.querySelectorAll<HTMLButtonElement>(
-    "button:not(#caption button):not(#pause):not(#cancel):not(dialog button)",
+  const controls = document.querySelectorAll<HTMLButtonElement | HTMLSelectElement>(
+    "#serverChoices, button:not(#caption button):not(#pause):not(#cancel):not(dialog button)",
   );
   if (op !== "status") {
     el("err").textContent = "";
@@ -366,6 +366,7 @@ async function act(
         case "startup":
         case "engineStartup":
           return { enabled: !snapshot?.[op] };
+        case "rename": return {nickname: nickname.value.trim() || null};
         case "configure":
           return { profile: readProfile() };
         case "launch":
@@ -417,7 +418,9 @@ async function act(
   } catch {
     el("err").dataset.poll = String(op === "status");
     el("err").textContent =
-      op === "status"
+      op === "rename"
+        ? "Could not save the name. Pause sharing and use up to 32 letters, numbers, spaces, periods, underscores or hyphens. Start with a letter or number."
+        : op === "status"
         ? `Lost contact with ${appName}. Reopen ${appName} if it stopped.`
         : op === "configure" || op === "remove"
           ? "Could not save engine settings. Pause sharing and check your system credential store."
@@ -458,6 +461,7 @@ for (const op of [
 ] as const) {
   el(op).onclick = () => void act(op);
 }
+el("nameForm").onsubmit = (event) => { event.preventDefault(); void act("rename"); };
 const keyDialog = document.querySelector<HTMLDialogElement>("#keyDialog")!;
 el("rotate").onclick = () => {
   keyDialog.returnValue = "";

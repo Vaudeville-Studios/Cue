@@ -2,6 +2,7 @@ import { version } from "./package.json";
 export const desktopVersion = version;
 import { pairingMinutes } from "./limits";
 import {
+  computerName,
   chat,
   maxModelLength,
   finish,
@@ -30,6 +31,7 @@ export const claim = identity.extend({
   account: label.nullable(),
 });
 export const saved = identity.extend({
+  nickname: computerName.optional(),
   token: key,
   deviceId: z.uuid().optional(),
   appCleanup: z.literal(true).optional(),

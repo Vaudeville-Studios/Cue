@@ -28,8 +28,15 @@ export async function hideModels(pair: Pair, models: string[], pin: string) {
       model,
     ]),
   );
+  const modelsByRoute = Object.fromEntries(routes);
   const labels = await new CompactEncrypt(
-    Buffer.from(JSON.stringify(Object.fromEntries(routes))),
+    Buffer.from(
+      JSON.stringify(
+        pair.nickname
+          ? { nickname: pair.nickname, models: modelsByRoute }
+          : modelsByRoute,
+      ),
+    ),
   )
     .setProtectedHeader({ alg: "dir", enc: "A256GCM" })
     .encrypt(key("labels"));

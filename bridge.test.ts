@@ -1,7 +1,9 @@
+import { configureTestEngines } from "./test-engines";
 import { direct } from "./loopback";
 import { generateKeyPairSync } from "node:crypto";
 import {
   openLabels,
+  openInventory,
   management,
   generation,
   type Generation,
@@ -45,6 +47,7 @@ async function exercise(privateMode: boolean) {
   const engine = adapters((url, init) =>
     direct(fixture.url.origin + new URL(url).pathname, init),
   );
+  await configureTestEngines(engine);
   const api = (
     account: string,
     path: string,
@@ -126,6 +129,12 @@ async function exercise(privateMode: boolean) {
     expect((await local("status")).account).toBeUndefined();
     await local("approve", await local("pending"));
     expect((await local("scan")).models).toHaveLength(2);
+    if (privateMode) {
+      await local("rename", { nickname: "x".repeat(33) }, 400);
+      expect((await local("rename", { nickname: "Writing PC" })).nickname).toBe(
+        "Writing PC",
+      );
+    }
     const revision = (await local("status")).pauseRevision;
     app.pause();
     await local(
@@ -175,14 +184,17 @@ async function exercise(privateMode: boolean) {
       const [device] = await admin.devices(owner);
       expect(model).toContain("/private/");
       expect(JSON.stringify(device)).not.toContain("fixture");
-      const labels = await openLabels(
+      expect(JSON.stringify(device)).not.toContain("Writing PC");
+      const args = [
         device.id,
         device.labels!,
         keys.privateKey
           .export({ type: "pkcs8", format: "der" })
           .toString("base64"),
         pins.get(device.id)!,
-      );
+      ] as const;
+      expect((await openInventory(...args)).nickname).toBe("Writing PC");
+      const labels = await openLabels(...args);
       expect(Object.values(labels)).toEqual(["ollama/fixture"]);
       const request: Generation = {
         model,

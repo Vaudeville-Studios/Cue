@@ -26,7 +26,7 @@ try {
     const rounded = await p.evaluate(() =>
       [
         ...document.querySelectorAll(
-          "section, button, input, dialog, summary, label, #state, #engines .row, #engines span",
+          "section, button, input, select, dialog, summary, label, #state, #engines .row, #engines span",
         ),
       ]
         .filter((el) =>
@@ -103,7 +103,7 @@ try {
     if (n === 10) {
       await p.waitForSelector("#seconds");
       await p
-        .locator(".workspace > section:first-child")
+        .locator("#local")
         .last()
         .screenshot({ path: "dist/review/Controls.png" });
     }
@@ -139,6 +139,42 @@ try {
   assert(
     await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
   );
+  await p.click("#pause");
+  await p.waitForSelector("#servers");
+  for (let i = 0; i < 10; i++) {
+    await p.click("#servers summary");
+    await p.selectOption("#serverChoices", "ollama");
+    await p.click("#addInstance");
+    await p.fill("#instanceId", "studio" + i);
+    await p.fill("#serverPort", String(9100 + i));
+    await p.click("#saveServer");
+    await p.waitForSelector("#servers:not([open])");
+  }
+  assert.equal(await p.locator("#engines .row").count(), 12);
+  for (const width of [360, 1280, 1914]) {
+    await p.setViewportSize({ width, height: 740 });
+    assert(
+      await p.evaluate(() => {
+        const engines = document.querySelector("#engines");
+        const rows = [...engines.children].map((row) =>
+          row.getBoundingClientRect(),
+        );
+        return (
+          rows.every((row, i) => !i || row.top >= rows[i - 1].bottom) &&
+          document.querySelector("#startup").getBoundingClientRect().top >=
+            rows.at(-1).bottom &&
+          document.documentElement.scrollWidth <= innerWidth &&
+          document.documentElement.scrollHeight > innerHeight &&
+          [...document.querySelectorAll("main *")].every(
+            (el) =>
+              el.scrollHeight <= el.clientHeight + 1 ||
+              !["auto", "scroll"].includes(getComputedStyle(el).overflowY),
+          )
+        );
+      }),
+      "Expected one page scroll with a continuous engine list at " + width,
+    );
+  }
   assert.deepEqual(errors, []);
   console.log("17 states and offline pairing passed");
 } finally {

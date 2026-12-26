@@ -1,5 +1,6 @@
 button,
 input,
+select,
 summary {
   appearance: none;
   border-radius: 0;
@@ -7,7 +8,8 @@ summary {
   color: var(--paper);
 }
 button,
-input {
+input,
+select {
   background: var(--raised);
   border: 1px solid var(--edge);
   min-height: 2.25rem;
@@ -276,12 +278,6 @@ dialog::backdrop {
   font-size: 0.875rem;
   color: var(--muted);
 }
-#models {
-  display: grid;
-  gap: var(--space);
-  max-height: 19rem;
-  overflow: auto;
-}
 #sharing:not([hidden]),
 details[open]:not([hidden]) {
   display: grid;
@@ -310,24 +306,83 @@ pre {
   }
 }
 
-#serverChoices {
-  display: flex;
-  gap: var(--space);
-  flex-wrap: wrap;
-}
-#serverChoices [aria-pressed="true"] {
-  border-color: var(--brand);
-  background: var(--brand);
-}
+#serverFields,
+.enginePicker,
+.engineFields,
 #servers label {
   display: grid;
-  gap: var(--space);
-  margin-block: var(--space);
-}
-#servers input {
+  gap: var(--gap);
   min-width: 0;
+}
+.enginePicker {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+}
+.engineFields {
+  grid-template-columns: minmax(8rem, 1fr) minmax(0, 3fr);
+}
+#servers label {
+  align-items: stretch;
+  gap: var(--space);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+#servers :is(input, select, #addInstance) {
+  min-width: 0;
+  width: 100%;
+  min-height: 2.625rem;
+}
+#serverChoices {
+  appearance: auto;
+  cursor: pointer;
+}
+.enginePicker:has(#addInstance[hidden]) {
+  column-gap: 0;
+}
+.engineActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gap);
+  align-items: center;
+}
+#removeServer {
+  margin-left: auto;
+}
+#keyHint, .scanInfo {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+#keyHint {
+  border-left: 2px solid var(--accent);
+  padding-left: var(--space);
+}
+.scanInfo summary {
+  border: 0;
+  min-height: 2rem;
+  color: inherit;
+  justify-content: start;
+}
+.scanInfo summary::after {
+  order: -1;
+  margin-left: 0;
+  width: 0.75rem;
+  height: 0.75rem;
+}
+#profileError:empty {
+  display: none;
+}
+@container (max-width: 32rem) {
+  .enginePicker, .engineFields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .engineActions > button {
+    width: 100%;
+  }
 }
 #engines small {
   display: block;
   font-size: 0.8rem;
 }
+
+#nameForm { display:grid; gap:var(--space); margin-top:var(--space); }
+#nickname { min-width:0; flex:1 1 10rem; }

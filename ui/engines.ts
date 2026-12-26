@@ -13,7 +13,7 @@ const port = el("serverPort") as HTMLInputElement,
 const tag = el("instanceId") as HTMLInputElement;
 const target = () =>
   el("instanceLabel").hidden ? selected : family(selected) + "@" + tag.value;
-let selected: Engine = "ollama";
+let selected: Engine = "";
 export function readProfile() {
   const value = key.value;
   key.value = "";
@@ -69,48 +69,38 @@ export function renderProfiles(
   data: Snapshot,
   act: (op: Operation, engine?: Engine) => Promise<void>,
 ) {
-  const choices = el("serverChoices");
-  choices.replaceChildren();
+  el("scan").hidden = !data.engines.length;
+  el("engineAction").textContent = data.engines.length ? "Manage local engines" : "Add an engine";
+  const choices = el("serverChoices") as HTMLSelectElement;
+  choices.replaceChildren(new Option("Choose an engine", ""));
+  const saved = data.engines.map(e => e.name);
+  for (const name of [...saved, ...engineNames.filter(n => !saved.includes(n))])
+    choices.add(new Option(engineLabel(name), name));
+  choices.onchange = () => choose(choices.value);
   function choose(engine: Engine) {
     selected = engine;
+    choices.value = engine;
+    el("serverFields").hidden = !engine;
     el("instanceLabel").hidden = true;
-    el("addInstance").hidden = false;
+    el("addInstance").hidden = !engine;
     tag.value = "";
     key.value = "";
     const active = data.engines.find((row) => row.name === engine);
-    port.value = String(active?.port ?? catalog[family(engine)].port);
+    port.value = engine ? String(active?.port ?? catalog[family(engine)].port) : "";
     el("removeServer").hidden = !active;
-    for (const button of choices.children)
-      button.setAttribute(
-        "aria-pressed",
-        String(button.id === "server-" + engine),
-      );
+    el("keyHint").hidden = !active;
     el("profileError").textContent = "";
   }
-  for (const engine of new Set([
-    ...engineNames,
-    ...data.engines.map((e) => e.name),
-  ])) {
-    const button = document.createElement("button");
-    button.id = "server-" + engine;
-    button.textContent = engineLabel(engine);
-    button.onclick = () => choose(engine);
-    choices.append(button);
-  }
   el("addInstance").onclick = () => {
+    choose(selected);
+    el("keyHint").hidden = true;
     el("addInstance").hidden = true;
     el("instanceLabel").hidden = false;
     el("removeServer").hidden = true;
     port.value = "";
-    key.value = "";
     tag.focus();
   };
-  if (
-    !engineNames.includes(selected) &&
-    !data.engines.some((e) => e.name === selected)
-  )
-    selected = family(selected);
-  choose(selected);
+  choose(saved.includes(selected) ? selected : "");
   el("saveServer").onclick = () => {
     if (
       !validEngine(target()) ||

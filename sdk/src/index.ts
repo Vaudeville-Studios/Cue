@@ -33,7 +33,7 @@ const claimed = z.strictObject({
   name: label,
   publicKey: z.string(),
 });
-export { openLabels } from "./inventory.js";
+export { openInventory, openLabels } from "./inventory.js";
 const devices = z.array(
   claimed
     .omit({ publicKey: true })

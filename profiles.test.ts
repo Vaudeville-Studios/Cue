@@ -34,11 +34,13 @@ test("credential isolation and aggregation across configured engines", async () 
   );
   const a = adapters(fake);
   await a.local.restore(vault);
-  expect(a.local.list().map((p) => p.name)).toEqual(["lmstudio", "ollama"]);
+  expect(a.local.list()).toEqual([]);
+  await a.local.update("ollama", { engine: "ollama", port: catalog.ollama.port });
+  const before = stored;
   await expect(
     a.local.update("mlx", { engine: "mlx", port: catalog.ollama.port }),
   ).rejects.toThrow();
-  expect(stored).toBeNull();
+  expect(stored).toBe(before);
   for (const [i, engine] of names.entries())
     await a.local.update(engine, {
       engine,

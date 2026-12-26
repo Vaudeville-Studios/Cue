@@ -7,7 +7,7 @@ RoleCall applies a shared Sentry filter across the app. Replay, default personal
 | Boundary | What crosses it | Where it stays |
 |---|---|---|
 | Desktop to local engine | Selected real model, assembled prompt, sampling options, local engine credential | Engine may log or forward data. Verify the engine and its settings. |
-| Desktop to relay | Random device ID, derived Studio name, desktop public key during pairing, version, bearer, model routes, encrypted labels and events | RAM for pending approvals, sessions and inventory. SQLite keeps bindings, token digests, replay nonces, quotas and safety state. |
+| Desktop to relay | Random device ID, derived Studio name, desktop public key during pairing, version, bearer, model routes, encrypted model labels, optional computer name and events | RAM for pending approvals, sessions and inventory. SQLite keeps bindings, token digests, replay nonces, quotas and safety state. |
 | RoleCall to relay | Account pseudonym, signed action, device ID, routing ID, limits, sampler settings and encrypted message bodies | Relay observes time, size, traffic patterns and connection addresses. No prompt history or raw model labels in relay storage. |
 | RoleCall application | Real account and chat, verified public key, decrypted labels, prompts and replies | Existing chat storage, server-only device pins, security notification and usage records. The usage model is local. Chat configuration still needs an opaque route. |
 | Operations | Aggregate counts and safety settings | The platform audits the operator and operation. The safety API omits prompts, keys, inventory and account lists. |

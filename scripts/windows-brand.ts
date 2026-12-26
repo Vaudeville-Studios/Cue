@@ -1,4 +1,4 @@
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { NtExecutable, NtExecutableResource, Resource } from "resedit";
 import { brand } from "../brand";
 import { version } from "../package.json";
@@ -6,8 +6,9 @@ import { version } from "../package.json";
 if (process.platform === "win32") {
   const { ELECTROBUN_BUILD_DIR: dir, ELECTROBUN_APP_NAME: app } = process.env;
   if (!dir || !app) throw Error("Expected an Electrobun build directory");
+  const bundle = basename(dir).startsWith("dev-") ? app + "-dev" : app;
   for (const file of ["launcher.exe", "bun.exe"]) {
-    const path = join(dir, app, "bin", file);
+    const path = join(dir, bundle, "bin", file);
     const exe = NtExecutable.from(await Bun.file(path).arrayBuffer());
     const resources = NtExecutableResource.from(exe);
     const versions = Resource.VersionInfo.fromEntries(resources.entries);

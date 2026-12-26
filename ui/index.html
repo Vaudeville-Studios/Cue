@@ -17,10 +17,18 @@
           <span id="mark">%%mark%%</span>
           <span id="appName">%%name%%</span>
         </h1>
-        <span id="computer"></span><div id="caption">
-          <button id="minimize" aria-label="Minimize"><svg viewBox="0 0 24 24"><path d="M5 12H19"/></svg></button>
-          <button id="maximize" aria-label="Maximize or restore"><svg viewBox="0 0 24 24"><path d="M6 6H18V18H6Z"/></svg></button>
-          <button id="quit" aria-label="Quit %%name%%"><span>Quit %%name%%</span><svg viewBox="0 0 24 24"><path d="M6 6L18 18M6 18L18 6"/></svg></button>
+        <span id="computer"></span>
+        <div id="caption">
+          <button id="minimize" aria-label="Minimize">
+            <svg viewBox="0 0 24 24"><path d="M5 12H19" /></svg>
+          </button>
+          <button id="maximize" aria-label="Maximize or restore">
+            <svg viewBox="0 0 24 24"><path d="M6 6H18V18H6Z" /></svg>
+          </button>
+          <button id="quit" aria-label="Quit %%name%%">
+            <span>Quit %%name%%</span
+            ><svg viewBox="0 0 24 24"><path d="M6 6L18 18M6 18L18 6" /></svg>
+          </button>
         </div>
       </header>
       <section class="stage">
@@ -36,11 +44,24 @@
         </div>
       </section>
       <p id="err" role="alert"></p>
-      <div id="panels" class="panels" data-setup="true">
-        <div class="side">
-          <section>
+      <div class="sheet">
+        <section id="connection">
+          <div class="heading">
             <h2>%%icon:Pair%%<span id="platform">Connect an account</span></h2>
             <p id="relay" data-page="%%pairingPage%%"></p>
+          </div>
+          <div class="content">
+            <div id="computerInfo" hidden>
+              <b id="studioName"></b>
+              <form id="nameForm" hidden>
+                <label for="nickname">Computer name (optional)</label>
+                <div class="row">
+                  <input id="nickname" maxlength="32" autocomplete="off" />
+                  <button type="submit" id="rename">Save name</button>
+                </div>
+                <p id="nameHelp"></p>
+              </form>
+            </div>
             <p id="account" role="status"></p>
             <div class="pairActions">
               <button class="primary" id="pairBrowser" hidden>
@@ -64,71 +85,50 @@
                 selections. Only use trusted apps. Replacing or disabling a key
                 stops active requests.
               </p>
-              <p id="keyWarningState" role="alert" hidden>App access is blocked here. Disable app access again to confirm removal at the relay.</p>
- <button id="disableKey" hidden>Disable app access</button
+              <p id="keyWarningState" role="alert" hidden>
+                App access is blocked here. Disable app access again to confirm
+                removal at the relay.
+              </p>
+              <button id="disableKey" hidden>Disable app access</button
               ><button id="rotate">Create or replace app key</button>
               <output id="api"></output>
             </details>
-          </section>
-          <section>
-            <h2>%%icon:Startup%%Startup and sharing</h2>
-            <button id="engineStartup" hidden aria-pressed="false">
-              Start saved engines when %%name%% opens
-            </button>
-            <button id="startup" hidden aria-pressed="false">
-              Open %%name%% at Windows sign-in
-            </button>
-            <p>
-              %%name%% remembers your selected models and limits on this
-              computer. Sharing starts paused.
-              <span id="closing"></span>
-            </p>
-            <button id="update">Check &amp; download update</button>
-            <output id="updateStatus" role="status"></output>
-          </section>
-        </div>
-        <div class="workspace">
-          <section>
-            <div class="row">
-              <h2>%%icon:Models%%<span id="modelTitle">Local engines</span></h2>
-              <button id="scan">%%icon:Scan%%Scan again</button>
-            </div>
+          </div>
+        </section>
+        <section id="local">
+          <div class="heading">
+            <h2>%%icon:Models%%<span id="modelTitle">Local engines</span></h2>
+            <button id="scan">%%icon:Scan%%Scan again</button>
+          </div>
+          <div class="content">
             <div id="engines"></div>
             <details id="servers">
-              <summary>Manage local engines</summary>
-              <p>
-                Only enabled ports on this computer are checked. No folders are
-                searched. Use a running OpenAI-compatible server. Some engines,
-                including LiteLLM, can forward prompts to the cloud.
-              </p>
-              <div id="serverChoices"></div>
-              <button id="addInstance">Add another instance</button>
-              <label id="instanceLabel" hidden
-                >Instance ID (lowercase letters, numbers, - or _)<input
-                  id="instanceId"
-                  type="text"
-                  autocomplete="off"
-              /></label>
-              <label
-                >Local port<input
-                  id="serverPort"
-                  type="text"
-                  inputmode="numeric"
-              /></label>
-              <label
-                >Local API key (optional)<input
-                  id="serverKey"
-                  type="password"
-                  autocomplete="off"
-              /></label>
-              <p>
-                Keys stay in the system credential store. Saving with a blank
-                key clears the previous key. Changes reset this engine's model
-                selection.
-              </p>
-              <div id="profileError" role="alert"></div>
-              <button id="saveServer" class="primary">Save and scan</button>
-              <button id="removeServer">Disable engine</button>
+              <summary id="engineAction">Add an engine</summary>
+              <div class="engineEditor">
+                <div class="enginePicker">
+                  <label>Engine<select id="serverChoices"></select></label>
+                  <button id="addInstance" hidden>Add another instance</button>
+                </div>
+                <div id="serverFields" hidden>
+                  <label id="instanceLabel" hidden>Instance ID
+                    <input id="instanceId" type="text" placeholder="e.g. rehearsal" autocomplete="off" />
+                  </label>
+                  <div class="engineFields">
+                    <label>Local port<input id="serverPort" type="text" inputmode="numeric" /></label>
+                    <label>Local API key (optional)<input id="serverKey" aria-describedby="keyHint" type="password" autocomplete="off" /></label>
+                  </div>
+                  <p id="keyHint" hidden>Saving resets the selected models for this engine. A blank key clears the saved key.</p>
+                  <div id="profileError" role="alert"></div>
+                  <div class="engineActions">
+                    <button id="saveServer" class="primary">Save and scan</button>
+                    <button id="removeServer">Disable engine</button>
+                  </div>
+                </div>
+                <details class="scanInfo">
+                  <summary>Ports, keys and privacy</summary>
+                  <p>Cue checks only the local ports you save for OpenAI-compatible servers. Keys stay in your system credential store. Cue never searches folders. Some engines, including LiteLLM, can forward prompts to the cloud.</p>
+                </details>
+              </div>
             </details>
             <div id="models" hidden>Looking for running engines...</div>
             <p id="help" hidden>
@@ -142,7 +142,10 @@
               <p id="hint"></p>
               <details id="advanced">
                 <summary>%%icon:Limits%%Generation limits</summary>
- <p>Requests start in arrival order as slots open. Waiting counts toward the timeout. Cancel stops running and waiting requests.</p>
+                <p>
+                  Requests start in arrival order as slots open. Waiting counts
+                  toward the timeout. Cancel stops running and waiting requests.
+                </p>
                 %%inputs%%
               </details>
               <p id="effective"></p>
@@ -151,12 +154,14 @@
               </p>
               <p id="preferences" role="status"></p>
             </div>
-          </section>
-          <section id="activity" hidden>
-            <div class="row">
-              <h2 id="activity-title">%%icon:Activity%%Recent activity</h2>
-              <span id="session">This session</span>
-            </div>
+          </div>
+        </section>
+        <section id="activity" hidden>
+          <div class="heading">
+            <h2 id="activity-title">%%icon:Activity%%Recent activity</h2>
+            <span id="session">This session</span>
+          </div>
+          <div class="content">
             <p id="workload"></p>
             <div class="ledger">
               <table aria-labelledby="activity-title" hidden>
@@ -175,8 +180,30 @@
               Engine, timing, throughput and outcome only. Cleared when %%name%%
               quits.
             </p>
-          </section>
-        </div>
+          </div>
+        </section>
+        <section id="startupSettings">
+          <div class="heading">
+            <h2>%%icon:Startup%%Startup and sharing</h2>
+          </div>
+          <div class="content">
+            <div class="row">
+              <button id="engineStartup" hidden aria-pressed="false">
+                Start saved engines when %%name%% opens
+              </button>
+              <button id="startup" hidden aria-pressed="false">
+                Open %%name%% at Windows sign-in
+              </button>
+              <button id="update">Check &amp; download update</button>
+            </div>
+            <p>
+              %%name%% remembers your selected models and limits on this
+              computer. Sharing starts paused.
+              <span id="closing"></span>
+            </p>
+            <output id="updateStatus" role="status"></output>
+          </div>
+        </section>
       </div>
       <dialog
         id="keyDialog"
@@ -186,9 +213,9 @@
         <form method="dialog">
           <h2 id="keyTitle">Create an app key?</h2>
           <p id="keyWarning">
-            This stops active requests and replaces any previous key. The relay can read app-key traffic. The new
-            key grants access to every model you share, including future
-            selections.
+            This stops active requests and replaces any previous key. The relay
+            can read app-key traffic. The new key grants access to every model
+            you share, including future selections.
           </p>
           <div class="row">
             <button value="cancel" autofocus>Cancel</button

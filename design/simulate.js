@@ -116,6 +116,9 @@ window.fetch = async (_, options) => {
     case "approve":
       Object.assign(data, identity);
       break;
+    case "rename":
+      data.nickname = a.nickname ?? undefined;
+      break;
     case "pause":
       data.shared = [];
       data.state = "Paused";

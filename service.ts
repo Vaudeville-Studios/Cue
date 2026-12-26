@@ -130,6 +130,7 @@ export async function cueService(
       launcherMs: policy.launcherMs,
       state,
       counts: connection?.counts(),
+      nickname: pair?.nickname,
       name: studio(pair?.deviceId || deviceId || previewId),
       url,
       startup: login,
@@ -350,6 +351,13 @@ export async function cueService(
         }
         await vault.store(JSON.stringify(approval));
         pair = approval;
+        break;
+      }
+      case "rename": {
+        if (!pair || pair.unconfirmed || shared.length) throw Error("Pause sharing before renaming");
+        const next = { ...pair, nickname: a.nickname ?? undefined };
+        await vault.store(JSON.stringify(next));
+        pair = next;
         break;
       }
       case "disableKey":

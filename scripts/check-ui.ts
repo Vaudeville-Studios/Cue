@@ -106,12 +106,22 @@ try {
     ),
     1,
   );
+  assert.equal(await page.locator("#engines .row").count(), 0);
+  assert(await page.locator("#scan").isHidden());
+  await page.getByText("Add an engine", { exact: true }).click();
+  assert(await page.locator("#serverFields").isHidden());
+  await page.selectOption("#serverChoices", "lmstudio");
+  await page.click("#saveServer");
+  await page.getByText("LM Studio / Models available").waitFor();
+  await page.click("#servers summary");
+  await page.selectOption("#serverChoices", "ollama");
+  await page.click("#saveServer");
   await page.getByRole("button", { name: "Start Ollama" }).click();
   await page.getByText("Ollama / Models available").waitFor();
   assert(running);
   assert.equal(await page.getByRole("checkbox").count(), 0);
   await page.click("#servers summary");
-  await page.click("#server-llama");
+  await page.selectOption("#serverChoices", "llama");
   await page.fill("#serverPort", "11434");
   await page.click("#saveServer");
   await page.getByText("Another engine already uses this port.").waitFor();
@@ -134,14 +144,31 @@ try {
   await page.click("#saveServer");
   await page.getByText("llama.cpp / second / Models available").waitFor();
   await page.click("#servers summary");
-  await page.click('[id="server-llama@second"]');
+  await page.selectOption("#serverChoices", "llama@second");
   await page.click("#removeServer");
   await page.waitForSelector("#servers:not([open])");
   await page.click("#servers summary");
-  await page.click("#server-llama");
+  await page.selectOption("#serverChoices", "llama");
   await page.click("#removeServer");
   await page.waitForSelector("#servers:not([open])");
   assert.equal(await page.locator("#engines .row").count(), 2);
+  const [connection, engines, startup] = await Promise.all(
+    ["#connection", "#local", "#startupSettings"].map((selector) =>
+      page.locator(selector).boundingBox(),
+    ),
+  );
+  assert(connection && engines && startup);
+  assert(
+    connection.y + connection.height <= engines.y &&
+      engines.y + engines.height <= startup.y,
+    "Connection, engines and startup must flow down the page",
+  );
+  assert.equal(
+    await page.evaluate(
+      "getComputedStyle(document.querySelector('#startup'), '::before').content",
+    ),
+    '""',
+  );
   await page.click("#startup");
   await page.waitForSelector('#startup[aria-pressed="true"]');
   assert(login);
@@ -161,8 +188,15 @@ try {
   assert.equal(res.status, 200);
   await page.waitForSelector("#approve");
   assert.equal(await page.getByRole("checkbox").count(), 0);
+  assert.match(
+    await page.innerText("#studioName"),
+    /^Computer: Studio [A-F0-9]{8}$/,
+  );
   await page.click("#approve");
   await page.waitForSelector("#revoke");
+  await page.fill("#nickname", "Writing PC");
+  await page.press("#nickname", "Enter");
+  await page.locator("#computer").getByText("Writing PC").waitFor();
   assert(await page.isDisabled("#start"));
   const choice = page.getByRole("checkbox").nth(1);
   assert.equal(
@@ -232,6 +266,13 @@ try {
   await page.getByText("Paused", { exact: true }).waitFor();
   await page.getByText("Ollama / Models available").waitFor();
   assert(running);
+  assert.equal(await page.inputValue("#nickname"), "Writing PC");
+  await page.fill("#nickname", "");
+  await page.click("#rename");
+  await page
+    .locator("#computer")
+    .getByText(/^Studio [A-F0-9]{8}$/)
+    .waitFor();
   assert(await page.getByRole("checkbox").nth(1).isChecked());
   assert(!(await page.getByRole("checkbox").first().isChecked()));
   assert.equal(await page.locator("#limit").inputValue(), "32768");

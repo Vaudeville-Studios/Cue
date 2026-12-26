@@ -1,13 +1,3 @@
-#activity {
-  gap: 0;
-  padding: 0;
-  overflow: hidden;
-  display: block;
-}
-#activity .row {
-  padding: var(--gap) var(--inset);
-  border-bottom: var(--frame);
-}
 #session,
 #activity th {
   font: 700 0.78rem var(--body);
@@ -18,8 +8,6 @@
   color: var(--muted);
 }
 .ledger {
-  max-height: 17rem;
-  overflow: auto;
   background: var(--canvas);
 }
 #activity table {
@@ -34,9 +22,6 @@
 }
 #activity th {
   background: var(--raised);
-  position: sticky;
-  top: 0;
-  z-index: 1;
   color: var(--muted);
 }
 #activity :is(td, th):last-child {
@@ -91,9 +76,16 @@
   padding: 0.75rem var(--inset);
   font-size: 0.82rem;
 }
-#workload{padding:var(--space) var(--inset);color:var(--muted)}
-#workload:empty{display:none}
-#activity td{overflow-wrap:anywhere}
+#workload {
+  padding: var(--space) var(--inset);
+  color: var(--muted);
+}
+#workload:empty {
+  display: none;
+}
+#activity td {
+  overflow-wrap: anywhere;
+}
 #idle {
   text-align: center;
   padding-block: var(--inset);

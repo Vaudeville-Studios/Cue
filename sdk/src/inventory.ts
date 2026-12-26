@@ -6,6 +6,7 @@
   type KeyObject,
 } from "node:crypto";
 import { compactDecrypt } from "jose";
+import { computerName } from "./schema.js";
 import { z } from "zod";
 
 export function inventoryKeys(
@@ -18,7 +19,7 @@ export function inventoryKeys(
     new Uint8Array(hkdfSync("sha256", shared, id, "cue-v1/" + purpose, 32));
 }
 
-export async function openLabels(
+export async function openInventory(
   id: string,
   labels: string,
   privateKey: string,
@@ -37,14 +38,22 @@ export async function openLabels(
     keyManagementAlgorithms: ["dir"],
     contentEncryptionAlgorithms: ["A256GCM"],
   });
+  const models = z.record(
+    z.string().regex(/^private\/[a-f0-9]{64}$/),
+    z
+      .string()
+      .min(1)
+      .max(260)
+      .regex(/^[\w.:/@+-]+$/),
+  );
   return z
-    .record(
-      z.string().regex(/^private\/[a-f0-9]{64}$/),
-      z
-        .string()
-        .min(1)
-        .max(260)
-        .regex(/^[\w.:/@+-]+$/),
-    )
+    .union([
+      z.strictObject({ nickname: computerName, models }),
+      models.transform((models) => ({ models, nickname: undefined })),
+    ])
     .parse(JSON.parse(Buffer.from(plaintext).toString("utf8")));
+}
+
+export async function openLabels(...args: Parameters<typeof openInventory>) {
+  return (await openInventory(...args)).models;
 }

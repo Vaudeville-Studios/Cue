@@ -1,3 +1,4 @@
+import { configureTestEngines } from "./test-engines";
 import { expect, test } from "bun:test";
 import { desktop } from "./desktop";
 import { adapters } from "./engine";
@@ -12,6 +13,7 @@ test("discovery offers each local model once and never offers cloud aliases", as
       { preconnect: fetch.preconnect },
     ),
   );
+  await configureTestEngines(engine);
   const app = await desktop(
     "",
     {

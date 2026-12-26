@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { validEngine, catalog, engineNames, type Engine } from "./catalog";
+import { validEngine, type Engine } from "./catalog";
 
 export const profile = z.strictObject({
   engine: z.string().refine(validEngine),
@@ -23,9 +23,7 @@ export type Vault = {
   store: (value: string | null) => Promise<void>;
 };
 export function profiles() {
-  let entries: Profile[] = engineNames
-    .filter((e) => catalog[e].automatic)
-    .map((engine) => ({ engine, port: catalog[engine].port }));
+  let entries: Profile[] = [];
   let vault: Vault | undefined;
   function lookup(name: Engine) {
     const row = entries.find((r) => r.engine === name);

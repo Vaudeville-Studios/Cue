@@ -1,9 +1,10 @@
+import { configureTestEngines } from "./test-engines";
 import { test, expect } from "bun:test";
 import { trenchcoat } from "./scripts/trenchcoat";
 import { adapters } from "./engine";
 import { chat } from "./protocol";
 function fixture(body: string, status = 200) {
-  return adapters(async () => new Response(body, { status }));
+  return configureTestEngines(adapters(async () => new Response(body, { status })));
 }
 test("discovery keeps chat candidates and skips explicit remote or embedding entries", async () => {
   const rows = [
@@ -13,15 +14,15 @@ test("discovery keeps chat candidates and skips explicit remote or embedding ent
     { id: "y", remote_host: "https://example.invalid" },
     { id: "z", type: "embedding" },
   ];
-  const inventory = await fixture(JSON.stringify({ data: rows })).discover(
+  const inventory = await (await fixture(JSON.stringify({ data: rows }))).discover(
     "ollama",
   );
   expect(inventory.models).toEqual(["ollama/org/chat:4b"]);
   expect(inventory.modelStates).toEqual({ "ollama/org/chat:4b": "Loaded" });
 });
 test("discovery distinguishes auth errors from missing API routes", async () => {
-  expect((await fixture("", 401).discover("ollama")).state).toBe("auth");
-  expect((await fixture("", 404).discover("ollama")).state).toBe("route");
+  expect((await (await fixture("", 401)).discover("ollama")).state).toBe("auth");
+  expect((await (await fixture("", 404)).discover("ollama")).state).toBe("route");
 });
 const job = chat.parse({
   model: "ollama/test",
@@ -32,19 +33,19 @@ const text = 'data: {"choices":[{"delta":{"content":"ok"}}]}\r\n\r\n';
 test("rejects extra text after finish and multiple choices", async () => {
   for (const body of [end + text, text + 'data: {"choices":[{},{}]}\n\n' + end])
     await expect(
-      fixture(body).generate(job, new AbortController().signal, async () => {}),
+      (await fixture(body)).generate(job, new AbortController().signal, async () => {}),
     ).rejects.toThrow();
 });
 test("ignores keepalives and accepts a separate usage event", async () => {
   const usage = { prompt_tokens: 2, completion_tokens: 1, total_tokens: 3 };
-  const result = await fixture(
+  const result = await (await fixture(
     ":ping\n\n" +
       text +
       end +
       "data: " +
       JSON.stringify({ choices: [], usage }) +
       "\n\ndata: [DONE]\n\n",
-  ).generate(job, new AbortController().signal, async () => {});
+  )).generate(job, new AbortController().signal, async () => {});
   expect(result).toEqual({ reason: "stop", usage });
 });
 test("local API keys stay off environment proxies and redirects", async () => {
@@ -104,6 +105,7 @@ test("coalesces ready deltas and preserves split UTF-8 without waiting for anoth
       yield bytes.slice(split);
     })(),
   }));
+  await configureTestEngines(engine);
   await engine.generate(job, new AbortController().signal, async (t) => {
     writes.push(t);
   });
@@ -116,6 +118,7 @@ test("discovery limits include exact boundary and reject one extra byte", async 
       async () => new Response('{"data":[{"id":"x"}]}'.padEnd(n)),
       { ...localDefaults, discoveryKiB: 1 },
     );
+    await configureTestEngines(engine);
     expect((await engine.discover("lmstudio")).state).toBe(
       n === 1024 ? "ready" : "unavailable",
     );

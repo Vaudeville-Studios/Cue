@@ -2,7 +2,13 @@
 import { profile } from "./profiles";
 import { z } from "zod";
 import type { Engine, adapters } from "./engine";
-import { identity, defaultBudget, inventory, outputLimit } from "./protocol";
+import {
+  computerName,
+  identity,
+  defaultBudget,
+  inventory,
+  outputLimit,
+} from "./protocol";
 export const selection = z.strictObject({
   models: inventory.min(1),
   limit: outputLimit,
@@ -28,6 +34,10 @@ export const action = z.discriminatedUnion("op", [
   z.strictObject({
     op: z.enum(["startup", "engineStartup"]),
     enabled: z.boolean(),
+  }),
+  z.strictObject({
+    op: z.literal("rename"),
+    nickname: computerName.nullable(),
   }),
   z.strictObject({ op: z.literal("configure"), profile }),
   z.strictObject({ op: z.literal("remove"), engine: profile.shape.engine }),
@@ -71,6 +81,7 @@ export type Snapshot = {
   unconfirmed: boolean;
   state: string;
   name: string;
+  nickname?: string;
   url: string;
   modelStates?: Record<string, string>;
   models: string[];
