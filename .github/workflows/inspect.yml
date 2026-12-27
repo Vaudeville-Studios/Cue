@@ -62,7 +62,7 @@ jobs:
           app="$mount/Cue.app"
           plutil -lint "$app/Contents/Info.plist"
           arch=${TARGET#darwin-}
-          lipo -verify_arch "${arch/x64/x86_64}" "$app/Contents/MacOS/launcher"
+          lipo "$app/Contents/MacOS/launcher" -verify_arch "${arch/x64/x86_64}"
           spctl --assess --type execute --verbose "$app" || echo "::warning::Gatekeeper did not confirm distribution trust"
       - name: Verify Linux installer architecture and executable permissions
         if: runner.os == 'Linux'
