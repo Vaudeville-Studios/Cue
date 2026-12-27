@@ -1,14 +1,23 @@
 name: Desktop preview
-on: [push, pull_request, workflow_dispatch]
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      public_settings:
+        description: "Optional JSON of public desktop configuration. Never supply secrets."
+        type: string
+        default: "{}"
 permissions:
   contents: read
 jobs:
   preview:
-    if: github.event.repository.private == false
+    if: github.event.repository.private == false || github.event_name == 'workflow_dispatch'
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest, ubuntu-24.04]
+        os: ${{ fromJSON(github.event.repository.private && '["macos-15","macos-15-intel","ubuntu-24.04","ubuntu-24.04-arm"]' || '["windows-latest","macos-latest","ubuntu-24.04"]') }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -36,6 +45,13 @@ jobs:
         working-directory: sdk
       - run: node scripts/sdk-smoke.mjs
       - run: bun run package
+        env:
+          CUE_UPDATE_REPO: ${{ fromJSON(inputs.public_settings || '{}').CUE_UPDATE_REPO }}
+          CUE_UPDATE_PUBLIC: ${{ fromJSON(inputs.public_settings || '{}').CUE_UPDATE_PUBLIC }}
+          CUE_PAIRING_ORIGIN: ${{ fromJSON(inputs.public_settings || '{}').CUE_PAIRING_ORIGIN }}
+          BRIDGE_URL: ${{ fromJSON(inputs.public_settings || '{}').BRIDGE_URL }}
+          CUE_INVENTORY_PUBLIC: ${{ fromJSON(inputs.public_settings || '{}').CUE_INVENTORY_PUBLIC }}
+          CUE_GENERATION_PUBLIC: ${{ fromJSON(inputs.public_settings || '{}').CUE_GENERATION_PUBLIC }}
       - run: bun run package:cli
 
       - name: Create SPDX inventory for the build
@@ -46,8 +62,8 @@ jobs:
           output-file: build.spdx.json
           upload-artifact: false
           upload-release-assets: false
-      - name: Stage manual tag build
-        if: github.event_name == 'workflow_dispatch' && github.ref_type == 'tag'
+      - name: Stage manual build
+        if: github.event_name == 'workflow_dispatch' && (github.ref_type == 'tag' || github.event.repository.private)
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: cue-${{ matrix.os }}
