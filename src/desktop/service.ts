@@ -415,7 +415,7 @@ export async function cueService(
           pair,
           shared,
           limit,
-          engine,
+          { generate: engine.generate },
           (s) => (state = s),
           (result, ms, stats) => {
             if (activity !== activityRevision) return;

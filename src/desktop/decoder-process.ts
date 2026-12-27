@@ -1,3 +1,5 @@
+import { candidates, operation, prompt, turns } from "./engine-data";
+import type { z } from "zod";
 import { workerProfile } from "./worker-profile";
 import { dirname } from "node:path";
 import { reply, type StartDecoder } from "./decoder";
@@ -17,7 +19,7 @@ export function isolatedDecoder(script: string): StartDecoder {
                 SystemRoot: process.env.SystemRoot,
                 LOCALAPPDATA: process.env.LOCALAPPDATA,
               }
-            : {},
+            : { BUN_JSC_useJIT: "0" },
         stdin: "pipe",
         stdout: "pipe",
         stderr: "ignore",
@@ -53,34 +55,46 @@ export function isolatedDecoder(script: string): StartDecoder {
     } finally {
       clearTimeout(startup);
     }
+    async function exchange<T>(
+      value: z.infer<typeof operation>,
+      schema: z.ZodType<T>,
+    ) {
+      const timer = setTimeout(close, 5000);
+      try {
+        if (closed) throw Error();
+        const packet = JSON.stringify(value) + "\n";
+        if (Buffer.byteLength(packet) > maxPacket) throw Error();
+        budget = Math.min(
+          maxPacket,
+          Buffer.byteLength(packet) * (value.op === "decode" ? 1 : 2) + 256,
+        );
+        child.stdin.write(packet);
+        await child.stdin.flush();
+        const response = (await responses.next()).value;
+        if (closed) throw Error();
+        return schema.parse(response);
+      } catch {
+        close();
+        throw Error("Reply decoder stopped");
+      } finally {
+        clearTimeout(timer);
+      }
+    }
     return {
       async close() {
         close();
         await exited;
       },
+      async discover(json) {
+        return exchange({ op: "discover", json }, candidates);
+      },
+      async prepare(messages) {
+        return raw
+          ? exchange({ op: "prepare", messages }, prompt)
+          : exchange({ op: "prepare", messages }, turns);
+      },
       async decode(lines) {
-        const timer = setTimeout(close, 5000);
-        try {
-          if (closed) throw Error();
-          const packet = JSON.stringify(lines) + "\n";
-          if (Buffer.byteLength(packet) > maxPacket) throw Error();
-          budget = Math.min(maxPacket, Buffer.byteLength(packet) + 256);
-          child.stdin.write(packet);
-          await child.stdin.flush();
-          const result = reply.parse((await responses.next()).value);
-          if (
-            closed ||
-            ("text" in result &&
-              Buffer.byteLength(result.text) > Buffer.byteLength(packet))
-          )
-            throw Error();
-          return result;
-        } catch {
-          close();
-          throw Error("Reply decoder stopped");
-        } finally {
-          clearTimeout(timer);
-        }
+        return exchange({ op: "decode", lines }, reply);
       },
     };
   };

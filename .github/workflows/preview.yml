@@ -37,6 +37,14 @@ jobs:
         with:
           node-version: 22
       - run: bun install --frozen-lockfile
+      - name: Verify native isolation before UI tests
+        run: bun test tests/decoder.test.ts tests/worker-isolation.test.ts
+      - name: Diagnose macOS worker startup
+        if: failure() && runner.os == 'macOS'
+        run: |
+          codesign -d --entitlements - dist/cue-worker
+          /usr/bin/log show --last 2m --style compact --predicate 'process == "cue-worker" OR (process == "secinitd" AND eventMessage CONTAINS "cue-worker")' | tail -35
+          grep -h -E 'exception|termination|asi"|libsecinit|sandbox_init' ~/Library/Logs/DiagnosticReports/cue-worker*.ips | cut -c1-550 | tail -12
       - run: bunx playwright install --with-deps chromium --only-shell
       - if: runner.os != 'Windows'
         run: bunx playwright install --with-deps webkit
@@ -50,6 +58,13 @@ jobs:
       - run: node scripts/sdk-smoke.mjs
       - run: bun run package
       - run: bun run package:cli
+      - name: Verify embedded terminal worker
+        shell: bash
+        run: |
+          for file in artifacts/Cue-{windows,linux,darwin}-*; do
+            if [[ -f "$file" && -x "$file" ]]; then "$file" --check-isolation; exit $?; fi
+          done
+          exit 1
 
       - name: Create SPDX inventory for the build
         if: github.event_name == 'workflow_dispatch' && github.ref_type == 'tag'

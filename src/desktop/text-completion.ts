@@ -1,21 +1,14 @@
-import type { applySamplers } from "./samplers";
+import type { Chat } from "../../sdk/src/schema";
 
-const stops = ["\nUser:", "\nSystem:", "\nAssistant:"];
+export const stops = ["\nUser:", "\nSystem:", "\nAssistant:"];
 const roles = { system: "System", user: "User", assistant: "Assistant" };
 
-export function completionBody({
-  messages,
-  ...params
-}: ReturnType<typeof applySamplers>) {
+export function transcript(messages: Chat["messages"]) {
   const turns = messages.map(
     ({ role, content }) => roles[role] + ": " + content,
   );
   if (messages.at(-1)?.role !== "assistant") turns.push("Assistant:");
-  return {
-    ...params,
-    prompt: turns.join("\n"),
-    stop: "stop" in params && params.stop ? params.stop : stops,
-  };
+  return turns.join("\n");
 }
 
 // Keep only a possible partial boundary between engine frames.

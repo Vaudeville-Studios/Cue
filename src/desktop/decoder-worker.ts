@@ -1,3 +1,4 @@
+import { operation } from "./engine-data";
 import { launchContainer } from "./windows-container";
 import { z } from "zod";
 import { decoder } from "./decoder";
@@ -15,7 +16,12 @@ try {
   output.write('"ready"\n');
   await output.flush();
   for await (const value of packets(input)) {
-    const result = await parser.decode(z.array(z.string()).parse(value));
+    const request = operation.parse(value);
+    const result = await (request.op === "discover"
+      ? parser.discover(request.json)
+      : request.op === "prepare"
+        ? parser.prepare(request.messages)
+        : parser.decode(request.lines));
     const packet = JSON.stringify(result) + "\n";
     if (Buffer.byteLength(packet) > maxPacket) throw Error();
     output.write(packet);

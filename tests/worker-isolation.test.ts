@@ -1,3 +1,4 @@
+import { packets } from "../src/desktop/decoder-wire";
 import { expect, test } from "bun:test";
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -41,23 +42,28 @@ test("confined worker cannot open a private file, write outside its container, l
           timeout: 7000,
         },
       );
-      child.stdin.write(JSON.stringify({ file, port: server.port }) + "\n");
-      await child.stdin.flush();
-      const [stdout, stderr, code] = await Promise.all([
-        new Response(child.stdout).text(),
-        new Response(child.stderr).text(),
-        child.exited,
-      ]);
-      expect(code, stderr).toBe(0);
-      expect(
-        stdout
-          .trim()
-          .split("\n")
-          .map((line) => JSON.parse(line)),
-      ).toEqual([
-        "ready",
-        { read: false, wrote: false, spawned: false, connected: false },
-      ]);
+      const reader = packets(child.stdout);
+      const stderr = new Response(child.stderr).text();
+      const timer = setTimeout(() => child.kill("SIGKILL"), 6500);
+      try {
+        const first = await reader.next();
+        if (first.done) throw Error("No worker started: " + (await stderr));
+        expect(first.value).toBe("ready");
+        child.stdin.write(JSON.stringify({ file, port: server.port }) + "\n");
+        await child.stdin.flush();
+        const result = await reader.next();
+        expect(result.value, await stderr).toEqual({
+          read: false,
+          wrote: false,
+          spawned: false,
+          connected: false,
+        });
+        expect(await child.exited).toBe(0);
+      } finally {
+        clearTimeout(timer);
+        if (child.exitCode === null) child.kill("SIGKILL");
+        await child.exited;
+      }
       expect(existsSync(file + ".new")).toBe(false);
       expect(connections).toBe(0);
     } finally {

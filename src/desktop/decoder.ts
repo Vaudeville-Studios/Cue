@@ -1,3 +1,4 @@
+import { engineData } from "./engine-data";
 import { z } from "zod";
 import { finish, usage } from "../../sdk/src/schema";
 
@@ -10,7 +11,7 @@ export const reply = z.union([
   }),
   z.strictObject({ error: z.enum(["invalid", "stream", "format"]) }),
 ]);
-export type Decoder = {
+export type Decoder = ReturnType<typeof engineData> & {
   decode: (lines: string[]) => Promise<z.infer<typeof reply>>;
   close: () => void | Promise<void>;
 };
@@ -44,6 +45,7 @@ export const decoder: StartDecoder = async (raw) => {
   let reason: z.infer<typeof finish> | undefined;
   let stats: z.infer<typeof usage> | undefined;
   return {
+    ...engineData(raw),
     async decode(lines) {
       let text = "",
         done = false;

@@ -1,7 +1,16 @@
+import embeddedWorker from "../../dist/terminal.cue-worker" with { type: "file" };
+import { isolatedDecoder } from "../desktop/decoder-process";
+import { workerName } from "../desktop/worker-name";
 import { terminalInput } from "./terminal-input";
 import { join } from "node:path";
 import { homedir, tmpdir } from "node:os";
-import { lstatSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import {
+  writeFileSync,
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+} from "node:fs";
 import { Database } from "bun:sqlite";
 import { brand } from "../shared/brand";
 import { cueService } from "../desktop/service";
@@ -35,6 +44,48 @@ async function run() {
     );
     return;
   }
+  const check = args.length === 1 && args[0] === "--check-isolation";
+  if (!check) {
+    await interactive(args);
+    return;
+  }
+  await withWorker(async (start) => {
+    const decoder = await start(false, AbortSignal.timeout(10000));
+    try {
+      const value = await decoder.decode([
+        'data: {"choices":[{"delta":{"content":"trial"},"finish_reason":"stop"}]}',
+      ]);
+      if (
+        !("text" in value) ||
+        value.text !== "trial" ||
+        value.reason !== "stop"
+      )
+        throw Error();
+      console.log("Isolated worker ready");
+    } finally {
+      await decoder.close();
+    }
+  });
+}
+async function withWorker(
+  action: (start: ReturnType<typeof isolatedDecoder>) => Promise<void>,
+) {
+  const dir = mkdtempSync(join(tmpdir(), "cue-worker-"));
+  try {
+    const executable = join(dir, workerName);
+    writeFileSync(
+      executable,
+      await Bun.file(embeddedWorker)
+        .arrayBuffer()
+        .then((data) => new Uint8Array(data)),
+      { mode: 0o700, flag: "wx" },
+    );
+    await action(isolatedDecoder(executable));
+  } finally {
+    rmSync(dir, { recursive: true, force: true, maxRetries: 4 });
+  }
+}
+async function interactive(args: string[]) {
   if (args.length > 1 || (args.length && args[0] !== "--remember"))
     throw Error();
   if (
@@ -48,6 +99,12 @@ async function run() {
     process.exitCode = 1;
     return;
   }
+  await withWorker((start) => session(args, start));
+}
+async function session(
+  args: string[],
+  start: ReturnType<typeof isolatedDecoder>,
+) {
   const remember = args[0] === "--remember";
   process.umask(0o077);
   const dir = remember
@@ -68,7 +125,7 @@ async function run() {
       lock.exec("BEGIN EXCLUSIVE");
     }
     const policy = readDesktopPolicy(dir);
-    const engine = adapters(undefined, policy);
+    const engine = adapters(undefined, policy, start);
     await engine.local.restore(remember ? vault("terminal-engines") : memory());
     const service = await cueService(
       RELAY_ORIGIN,

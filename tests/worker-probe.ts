@@ -61,5 +61,5 @@ for await (const next of packets(input)) {
     } catch {}
   output.write(JSON.stringify({ read, wrote, spawned, connected }) + "\n");
   await output.flush();
-  break;
+  process.exit(0);
 }
