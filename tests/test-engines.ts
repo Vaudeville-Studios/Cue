@@ -11,7 +11,10 @@ export const testWorkers = isolatedDecoder(
 export function adapters(
   request?: Parameters<typeof create>[0],
   policy?: Parameters<typeof create>[1],
-  start = Object.assign(decoder, { relay: testWorkers.relay }),
+  start = Object.assign(
+    (...args: Parameters<typeof decoder>) => decoder(...args),
+    { relay: testWorkers.relay, device: testWorkers.device },
+  ),
 ) {
   return create(request, policy, start);
 }

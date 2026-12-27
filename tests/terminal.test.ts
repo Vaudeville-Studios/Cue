@@ -212,7 +212,7 @@ test("closing while staging approval prevents remote confirmation", async () => 
       entered.resolve();
       await release.promise;
     },
-  });
+  },adapters());
   try {
     const offered = await service.execute({ op: "pair" });
     if (!("code" in offered)) throw Error();

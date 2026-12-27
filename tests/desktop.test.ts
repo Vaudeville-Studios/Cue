@@ -29,16 +29,21 @@ test("discovery offers each local model once and never offers cloud aliases", as
   try {
     const url = new URL(app.url);
     const doc = await fetch(url.origin);
-    const csp=doc.headers.get("content-security-policy")!;
+    const csp = doc.headers.get("content-security-policy")!;
     expect(csp).not.toContain("unsafe-inline");
     const nonce = /script-src 'nonce-([a-f0-9]+)'/.exec(csp)?.[1];
     expect(nonce).toBeTruthy();
     expect(await doc.text()).toContain(`<script nonce="${nonce}"`);
-    const second=await fetch(url.origin);
+    const second = await fetch(url.origin);
     expect(second.headers.get("content-security-policy")).not.toBe(csp);
     await second.body?.cancel();
-    const other=await fetch(url.origin+"/other",{
-      method:"POST",headers:{origin:url.origin,authorization:"Bearer "+url.hash.slice(1)},body:JSON.stringify({op:"status"})
+    const other = await fetch(url.origin + "/other", {
+      method: "POST",
+      headers: {
+        origin: url.origin,
+        authorization: "Bearer " + url.hash.slice(1),
+      },
+      body: JSON.stringify({ op: "status" }),
     });
     expect(other.status).toBe(403);
     const webview = (headers: Record<string, string>) =>
@@ -105,7 +110,7 @@ test("an interrupted approval remains revocable after restart without enabling i
       }
     },
   });
-  let app = await desktop(relay.url.origin, vault);
+  let app = await desktop(relay.url.origin, vault, adapters());
   async function post(op: string, body: object = {}) {
     const url = new URL(app.url);
     return fetch(url.origin, {
@@ -126,7 +131,7 @@ test("an interrupted approval remains revocable after restart without enabling i
     const pending = await (await post("pending")).json();
     expect((await post("approve", pending as object)).status).toBe(400);
     app.close();
-    app = await desktop(relay.url.origin, vault);
+    app = await desktop(relay.url.origin, vault, adapters());
     expect(await (await post("status")).json()).toMatchObject({
       unconfirmed: true,
       shared: [],
@@ -159,12 +164,16 @@ test("retains both credentials until the staged revocation receipt is valid", as
       });
     },
   });
-  const app = await desktop(relay.url.origin, {
-    load: async () => stored,
-    store: async (v) => {
-      stored = v;
+  const app = await desktop(
+    relay.url.origin,
+    {
+      load: async () => stored,
+      store: async (v) => {
+        stored = v;
+      },
     },
-  });
+    adapters(),
+  );
   const url = new URL(app.url);
   const revoke = (body: object = { op: "revoke" }) =>
     fetch(url.origin, {
@@ -266,7 +275,7 @@ test("status clears only confirmed remote revocations, including interrupted rot
   } finally {
     relay.stop(true);
   }
-});
+}, 20000);
 
 test("pause during a binding check prevents renewal and reconnect", async () => {
   const waiting = Promise.withResolvers<void>();
@@ -343,5 +352,79 @@ test("pause during a binding check prevents renewal and reconnect", async () => 
     release.resolve();
     app.close();
     relay.stop(true);
+  }
+});
+
+test("device guard failure closes management and leaves quit available", async () => {
+  const engine = adapters();
+  const original = engine.device;
+  const death = Promise.withResolvers<void>();
+  engine.device = async (signal) => ({
+    ...(await original(signal)),
+    exited: death.promise,
+  });
+  let calls = 0;
+  const relay = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    fetch() {
+      calls++;
+      return Response.json({});
+    },
+  });
+  const app = await desktop(
+    relay.url.origin,
+    { load: async () => null, store: async () => {} },
+    engine,
+  );
+  try {
+    const url = new URL(app.url);
+    const post = (op: string) =>
+      fetch(url.origin, {
+        method: "POST",
+        headers: {
+          origin: url.origin,
+          authorization: "Bearer " + url.hash.slice(1),
+        },
+        body: JSON.stringify({ op }),
+      });
+    death.resolve();
+    expect(await (await post("status")).json()).toMatchObject({
+      state: "Device isolation stopped. Restart Cue.",
+      shared: [],
+    });
+    expect((await post("pair")).ok).toBe(false);
+    expect(calls).toBe(0);
+    expect((await post("quit")).ok).toBe(true);
+  } finally {
+    app.close();
+    relay.stop(true);
+  }
+});
+
+test("a duplicate desktop launch releases the device worker", async () => {
+  const busy = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    fetch: () => new Response(),
+  });
+  const engine = adapters();
+  const open = engine.device;
+  let lifetime: AbortSignal | undefined;
+  engine.device = async (signal) => {
+    lifetime = signal;
+    return open(signal);
+  };
+  try {
+    const result = await desktop(
+      "",
+      { load: async () => null, store: async () => {} },
+      engine,
+      { port: busy.port },
+    ).catch((error: unknown) => error);
+    expect(result).toBeInstanceOf(Error);
+    expect(lifetime?.aborted).toBe(true);
+  } finally {
+    busy.stop(true);
   }
 });

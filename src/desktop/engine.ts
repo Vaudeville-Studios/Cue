@@ -3,7 +3,7 @@ import { fifo } from "./fifo";
 import type { StartDecoder } from "./decoder";
 import { EngineFailure, type EngineIssue } from "./engine-issue";
 import { applySamplers, type Sampling } from "./samplers";
-import { stops, transcriptWriter } from "./text-completion";
+import { stops } from "./text-completion";
 import { localDefaults } from "./desktop-policy";
 import { defaults, KiB } from "../shared/limits";
 import {
@@ -33,31 +33,20 @@ async function* batches(
 ) {
   if (response.status !== 200 || !response.body)
     throw Error("Engine unavailable");
-  let buffer = "",
-    size = 0;
-  const decoder = new TextDecoder("utf-8", { fatal: true });
+  let size = 0;
   for await (const chunk of response.body) {
     if ((size += chunk.length) > maxKiB * KiB) {
       if (fail) fail("response_size");
       throw Error("Response too large");
     }
-    const parts = decoder.decode(chunk, { stream: true }).split("\n");
-    if (parts.length === 1) {
-      buffer += parts[0];
-      continue;
-    }
-    parts[0] = buffer + parts[0];
-    buffer = parts.pop()!;
-
-    yield parts;
+    yield chunk;
   }
-  yield [buffer + decoder.decode()];
 }
 export function adapters(
   request: EngineRequest = direct,
   policy = localDefaults,
   startDecoder: StartDecoder &
-    Pick<ReturnType<typeof isolatedDecoder>, "relay">,
+    Pick<ReturnType<typeof isolatedDecoder>, "relay" | "device">,
 ) {
   const local = profiles();
   function call(engine: Engine, path: keyof typeof routes, init: RequestInit) {
@@ -103,9 +92,9 @@ export function adapters(
             response.status === 404 ? ("route" as const) : ("auth" as const),
         };
       }
-      let raw = "";
-      for await (const lines of batches(response, policy.discoveryKiB))
-        raw += lines.join("\n") + "\n";
+      const raw: Uint8Array[] = [];
+      for await (const chunk of batches(response, policy.discoveryKiB))
+        raw.push(chunk);
       signal.throwIfAborted();
       receiving = false;
       const latencyMs = Math.round(performance.now() - start);
@@ -115,7 +104,7 @@ export function adapters(
         return { models: [] as string[], state: "isolation" as const };
       let list;
       try {
-        list = await parser.discover(raw);
+        list = await parser.discover(Buffer.concat(raw));
         stop.throwIfAborted();
       } finally {
         await parser.close();
@@ -196,12 +185,11 @@ export function adapters(
       if (text.trim()) visible = true;
       return write(text);
     };
-    const output = raw ? transcriptWriter(forward, sampling?.stop) : undefined;
     const parser = await startDecoder(raw, signal).catch(() => fail("decoder"));
     try {
       signal.throwIfAborted();
       const content = await parser
-        .prepare(messages)
+        .prepare(messages, sampling?.stop)
         .catch(() => fail("decoder"));
       signal.throwIfAborted();
       const payload = JSON.stringify({
@@ -226,33 +214,46 @@ export function adapters(
       ).catch(() => fail("offline"));
       if (res.status !== 200) fail(res.status);
       if (!res.body) fail("incomplete");
-      let reason: z.infer<typeof finish> | undefined,
-        stats: z.infer<typeof usage> | undefined;
-      for await (const lines of batches(res, maxKiB, fail)) {
+      const end: {
+        reason?: z.infer<typeof finish>;
+        usage?: z.infer<typeof usage>;
+      } = {};
+      async function consume(chunk: Uint8Array | null) {
         signal.throwIfAborted();
-        const frame = await parser.decode(lines).catch(() => fail("decoder"));
+        const frame = await parser.decode(chunk).catch(() => fail("decoder"));
         signal.throwIfAborted();
         if ("error" in frame) return fail(frame.error);
-        reason = frame.reason;
-        stats = frame.stats;
-        if (frame.text) await (output ?? forward)(frame.text);
-        if (frame.done) break;
+        end.reason = frame.reason;
+        end.usage = frame.stats;
+        if (frame.text) await forward(frame.text);
+        return frame.done;
       }
+      let done = false;
+      for await (const chunk of batches(res, maxKiB, fail)) {
+        done = await consume(chunk);
+        if (done) break;
+      }
+      if (!done) await consume(null);
       signal.throwIfAborted();
-      if (!reason) return fail("incomplete");
-      if (output) await output("", true);
+      if (!end.reason) return fail("incomplete");
       if (!visible)
         fail(
-          reason === "length"
+          end.reason === "length"
             ? "empty_limit"
-            : reason === "content_filter"
+            : end.reason === "content_filter"
               ? "filtered"
               : "empty",
         );
-      return { reason, usage: stats };
+      return { reason: end.reason, usage: end.usage };
     } finally {
       await parser.close();
     }
   }
-  return { discover, generate, local, relay: startDecoder.relay };
+  return {
+    discover,
+    generate,
+    local,
+    device: startDecoder.device,
+    relay: startDecoder.relay,
+  };
 }

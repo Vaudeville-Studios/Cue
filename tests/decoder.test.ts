@@ -1,3 +1,4 @@
+import { defaults } from "../src/shared/limits";
 import { workerName } from "../src/desktop/worker-name";
 import { compileWorker } from "../scripts/build-worker";
 import { expect, test } from "bun:test";
@@ -119,7 +120,7 @@ test("rejects extra IPC fields before forwarding text", async () => {
         AbortSignal.timeout(4000),
       );
       const result = await parser
-        .decode(["data: test"])
+        .decode(Buffer.from("data: test\n"))
         .catch((error: unknown) => error);
       expect(result).toBeInstanceOf(Error);
       await parser.close();
@@ -132,7 +133,7 @@ test("aborting a stalled decoder ends a pending read", async () => {
     async (path) => {
       const controller = new AbortController();
       const parser = await isolatedDecoder(path)(false, controller.signal);
-      const pending = parser.decode(["data: test"]);
+      const pending = parser.decode(Buffer.from("data: test\n"));
       setTimeout(() => controller.abort(), 20);
       const result = await pending.catch((error: unknown) => error);
       expect(result).toBeInstanceOf(Error);
@@ -168,7 +169,10 @@ test("changing a profile during worker startup prevents forwarding a pending pro
           await client.local.update("ollama", { engine: "ollama", port: 9999 });
           return isolatedDecoder(worker)(raw, signal);
         },
-        { relay: isolatedDecoder(worker).relay },
+        {
+          relay: isolatedDecoder(worker).relay,
+          device: isolatedDecoder(worker).device,
+        },
       ),
     ),
   );
@@ -183,7 +187,7 @@ test("shutdown closes a live worker and rejects late launches", async () => {
     signal = AbortSignal.timeout(4000);
   const parser = await workers(false, signal);
   await workers.shutdown();
-  await expect(parser.decode(["data: [DONE]"])).rejects.toThrow();
+  await expect(parser.decode(Buffer.from("data: [DONE]\n"))).rejects.toThrow();
   await expect(workers(false, signal)).rejects.toThrow();
   await parser.close();
 });
@@ -197,7 +201,24 @@ test("relay worker rejects malformed or extra data and never substitutes a diffe
   const check = async (path: string, json: string) => {
     const worker = await isolatedDecoder(path).relay(AbortSignal.timeout(5000));
     try {
-      const failure = await worker.parse(json).catch((error: unknown) => error);
+      const identity = { account: "fixture", platform: "Cue" };
+      const parse = await worker.bind({
+        ...identity,
+        routes: ["ollama/test"],
+        local: defaults,
+        limit: 128,
+        privateMode: false,
+        requests: 10,
+      });
+      await parse(
+        JSON.stringify({
+          op: "hello",
+          v: 1,
+          session: message.session,
+          ...identity,
+        }),
+      );
+      const failure = await parse(json).catch((error: unknown) => error);
       expect(failure).toBeInstanceOf(Error);
     } finally {
       await worker.close();
@@ -209,9 +230,83 @@ test("relay worker rejects malformed or extra data and never substitutes a diffe
     `
     const out=Bun.stdout.writer();
     out.write('"ready"\\n');await out.flush();
+    let phase=0;
     for await(const chunk of Bun.stdin.stream()) {
-      out.write(JSON.stringify(${JSON.stringify({ ...message, op: "cancel" })})+"\\n");await out.flush();
+      const value=JSON.parse(new TextDecoder().decode(chunk));
+      const reply=phase++===0?"bound":{frame:phase===2?value:{...value,op:"cancel"},allowed:true};
+      out.write(JSON.stringify(reply)+"\\n");await out.flush();
     }`,
     (path) => check(path, JSON.stringify(message)),
   );
 }, 15000);
+
+test("the isolated relay refuses requests outside one grant and rejects replay", async () => {
+  const session = crypto.randomUUID();
+  const identity = { account: "fixture", platform: "Cue" };
+  const worker = await isolatedDecoder(
+    join(import.meta.dir, "../dist", workerName),
+  ).relay(AbortSignal.timeout(5000));
+  try {
+    const parse = await worker.bind({
+      ...identity,
+      local: defaults,
+      limit: 128,
+      routes: [job.model],
+      privateMode: true,
+      requests: 5,
+    });
+    await parse(JSON.stringify({ op: "hello", v: 1, session, ...identity }));
+    const frame = {
+      op: "generate_text",
+      session,
+      id: crypto.randomUUID(),
+      deadline: Date.now() + 5000,
+      body: { ...job, max_tokens: 120 },
+    };
+    for (const patch of [
+      { body: { ...frame.body, max_tokens: 129 } },
+      { body: { ...frame.body, model: "ollama/other" } },
+      { deadline: 1 },
+      { proof: { app: "a".repeat(64) } },
+    ]) {
+      expect(
+        (
+          await parse(
+            JSON.stringify({ ...frame, id: crypto.randomUUID(), ...patch }),
+          )
+        ).allowed,
+      ).toBe(false);
+    }
+    expect((await parse(JSON.stringify(frame))).allowed).toBe(true);
+    const refused = await parse(JSON.stringify(frame)).catch(
+      (error: unknown) => error,
+    );
+    expect(refused).toBeInstanceOf(Error);
+  } finally {
+    await worker.close();
+  }
+});
+
+test("isolated Text parsing keeps split UTF-8 and suppresses split stop sequences", async () => {
+  const parser = await isolatedDecoder(worker)(true, AbortSignal.timeout(5000));
+  try {
+    await parser.prepare(job.messages, ["STOP"]);
+    const part = Buffer.from('data: {"choices":[{"text":"星ST"}]}\n');
+    const split = part.indexOf("星") + 1;
+    expect(await parser.decode(part.subarray(0, split))).toMatchObject({
+      text: "",
+    });
+    expect(await parser.decode(part.subarray(split))).toMatchObject({
+      text: "星",
+    });
+    expect(
+      await parser.decode(
+        Buffer.from(
+          'data: {"choices":[{"text":"OPdiscard","finish_reason":"stop"}]}\n',
+        ),
+      ),
+    ).toMatchObject({ text: "", reason: "stop" });
+  } finally {
+    await parser.close();
+  }
+});

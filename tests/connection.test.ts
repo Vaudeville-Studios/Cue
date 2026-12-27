@@ -146,3 +146,93 @@ test("an idle relay worker exit immediately stops the session", async () => {
     server.stop(true);
   }
 });
+
+test("no sharing socket opens until the OS worker accepts the grant", async () => {
+  let calls = 0;
+  const server = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    fetch() {
+      calls++;
+      return new Response(null, { status: 400 });
+    },
+  });
+  const failed = Promise.withResolvers<void>();
+  const connection = connect(
+    server.url.origin,
+    { account: "alice", platform: "Example", token: secret() },
+    ["ollama/test"],
+    64,
+    {
+      relay: async () => {
+        await Bun.sleep(100);
+        throw Error("fixture worker unavailable");
+      },
+      generate: async () => {
+        throw Error("Unexpected generation");
+      },
+    },
+    (state) => {
+      if (state.includes("isolation failed")) failed.resolve();
+    },
+    () => {},
+  );
+  try {
+    await failed.promise;
+    expect(calls).toBe(0);
+  } finally {
+    connection.close();
+    server.stop(true);
+  }
+});
+
+test("a binding check failure cannot reopen the sharing socket", async () => {
+  let sockets = 0;
+  const tried = Promise.withResolvers<void>();
+  const server = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    fetch(req, s) {
+      if (!s.upgrade(req)) return new Response(null, { status: 400 });
+    },
+    websocket: {
+      open(ws) {
+        sockets++;
+        ws.close();
+      },
+      message() {},
+    },
+  });
+  const connection = connect(
+    server.url.origin,
+    { account: "fixture", platform: "Cue", token: secret() },
+    ["ollama/test"],
+    128,
+    {
+      relay: testWorkers.relay,
+      generate: async () => {
+        throw Error();
+      },
+    },
+    () => {},
+    () => {},
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    [],
+    async () => {
+      tried.resolve();
+      throw Error("No binding response");
+    },
+  );
+  try {
+    await tried.promise;
+    await Bun.sleep(700);
+    expect(sockets).toBe(1);
+  } finally {
+    connection.close();
+    server.stop(true);
+  }
+});

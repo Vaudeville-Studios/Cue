@@ -1,7 +1,9 @@
+import { fifo } from "./fifo";
 import { request as http } from "node:http";
 import { request as https } from "node:https";
 import { Readable } from "node:stream";
-import { CueError, readJson } from "../../sdk/src/response";
+import type { isolatedDecoder } from "./decoder-process";
+import { CueError, read } from "../../sdk/src/response";
 import {
   deviceRequests,
   origin,
@@ -83,7 +85,11 @@ export function management(
   url: string,
   policy: typeof localDefaults,
   stop: AbortSignal,
+  inspect: Awaited<
+    ReturnType<ReturnType<typeof isolatedDecoder>["device"]>
+  >["read"],
 ) {
+  const queue = fifo();
   return async function api(path: string, token: string, body?: object) {
     stop.throwIfAborted();
     relayOrigin(url);
@@ -110,6 +116,27 @@ export function management(
       },
       JSON.stringify(payload),
     );
-    return readJson(res, managementBytes);
+    if (!res.ok) throw new CueError(res.status, "Cue request failed");
+    let json = "";
+    for await (const chunk of read(res, managementBytes)) json += chunk;
+    signal.throwIfAborted();
+    const release = await queue.acquire(signal, 1);
+    // An expired caller can leave, but the next receipt must wait for this reply.
+    return new Promise<Awaited<ReturnType<typeof inspect>>>(
+      (resolve, reject) => {
+        const abort = () => reject(signal.reason);
+        signal.addEventListener("abort", abort, { once: true });
+        void Promise.resolve()
+          .then(() => {
+            signal.throwIfAborted();
+            return inspect(path as keyof typeof deviceRequests, json);
+          })
+          .then(resolve, reject)
+          .finally(() => {
+            signal.removeEventListener("abort", abort);
+            release();
+          });
+      },
+    );
   };
 }

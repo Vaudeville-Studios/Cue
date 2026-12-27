@@ -1,3 +1,4 @@
+import { IsolationUnavailable } from "./service";
 declare const WINDOWS_MENU: string;
 import { UnsafeStorage } from "./host-files";
 import { controlWindow } from "./window-policy";
@@ -28,9 +29,9 @@ declare const GENERATION_PUBLIC: string;
 declare const RELAY_ORIGIN: string;
 declare const PAIRING_ORIGIN: string;
 
+const workers = isolatedDecoder(join(RESOURCES_FOLDER, "app", workerName));
 async function launch() {
   const policy = readDesktopPolicy(paths.userData);
-  const workers = isolatedDecoder(join(RESOURCES_FOLDER, "app", workerName));
   const engines = adapters(undefined, policy, workers);
   const store = vaults("desktop");
   await engines.local.restore(store.engines);
@@ -101,11 +102,12 @@ async function launch() {
 try {
   await launch();
 } catch (error) {
+  await workers.shutdown();
   await showMessageBox({
     type: "error",
     title: `${brand.name} could not start`,
     message:
-      error instanceof UnsafeStorage
+      error instanceof UnsafeStorage || error instanceof IsolationUnavailable
         ? error.message
         : `Check whether ${brand.name} is already in your tray and whether your credential store is unlocked. Check limits.json in ${brand.name} application data if you edited it.`,
   });

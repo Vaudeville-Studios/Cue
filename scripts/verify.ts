@@ -1,3 +1,4 @@
+import { buildWorker } from "./build-worker";
 // Keep authored sources bounded and visual styling in one token sheet.
 import { Glob } from "bun";
 const failures: string[] = [];
@@ -19,3 +20,5 @@ for await (const path of new Glob("**/*.{ts,css,html}").scan({
     failures.push(path + " contains inline styles");
 }
 if (failures.length) throw Error(failures.join("\n"));
+
+buildWorker();

@@ -1,8 +1,9 @@
 import { expect, test } from "bun:test";
 import { management } from "../src/desktop/management";
 import { secret } from "../src/shared/protocol";
-import { localDefaults } from "../src/desktop/desktop-policy";
+import { desktopPolicy, localDefaults } from "../src/desktop/desktop-policy";
 
+const fixtureReply = async () => ({ bound: true });
 test("management rejects unknown actions, mismatched bodies and nonlocal HTTP origins before forwarding", async () => {
   let calls = 0;
   const server = Bun.serve({
@@ -16,7 +17,7 @@ test("management rejects unknown actions, mismatched bodies and nonlocal HTTP or
   try {
     const signal = new AbortController().signal,
       url = server.url.origin;
-    const api = management(url, localDefaults, signal);
+    const api = management(url, localDefaults, signal, fixtureReply);
     for (const [path, body] of [
       ["/other", undefined],
       ["/binding", {}],
@@ -32,6 +33,7 @@ test("management rejects unknown actions, mismatched bodies and nonlocal HTTP or
         url + "/unexpected",
         localDefaults,
         signal,
+        fixtureReply,
       )("/pending", secret()),
     ).rejects.toThrow();
     expect(calls).toBe(0);
@@ -70,7 +72,7 @@ test("device calls do not follow redirects or forward bearer tokens via environm
         `
  import {management} from "../src/desktop/management";
  import {localDefaults} from "../src/desktop/desktop-policy";
- const api=management("${relay.url.origin}",localDefaults,AbortSignal.timeout(2000));
+ const api=management("${relay.url.origin}",localDefaults,AbortSignal.timeout(2000),async()=>({bound:true}));
  try {await api("/binding","0".repeat(64));process.exitCode=1} catch{}
  `,
       ],
@@ -109,6 +111,7 @@ test("management cancellation closes a stalled response after headers", async ()
       server.url.origin,
       localDefaults,
       stop.signal,
+      fixtureReply,
     )("/binding", secret()).then(
       () => "success",
       () => "cancelled",
@@ -152,10 +155,48 @@ test("compiled HTTP and WebSocket transports reject a different local relay", as
         url,
         localDefaults,
         AbortSignal.timeout(800),
+        fixtureReply,
       )("/binding", secret()),
     ).rejects.toThrow("Unapproved");
     expect(hits).toBe(0);
   } finally {
     server.stop(true);
   }
+});
+
+test("expired binding checks leave the receipt stream synchronized", async () => {
+  const server = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    fetch: () => Response.json({ bound: true }),
+  });
+  const gate = Promise.withResolvers<void>();
+  let calls = 0;
+  const api = management(
+    server.url.origin,
+    { ...localDefaults, bindingMs: 120 },
+    new AbortController().signal,
+    async () => {
+      calls++;
+      await gate.promise;
+      return { bound: true };
+    },
+  );
+  try {
+    const check = () =>
+      api("/binding", secret()).catch((error: unknown) => error);
+    expect(await check()).toMatchObject({ name: "TimeoutError" });
+    expect(await check()).toMatchObject({ name: "TimeoutError" });
+    expect(calls).toBe(1);
+    gate.resolve();
+    expect(await check()).toEqual({ bound: true });
+    expect(calls).toBe(2);
+  } finally {
+    gate.resolve();
+    server.stop(true);
+  }
+});
+test("discovery settings reserve room for encoded worker messages", () => {
+  expect(desktopPolicy.safeParse({ discoveryKiB: 24575 }).success).toBe(true);
+  expect(desktopPolicy.safeParse({ discoveryKiB: 24576 }).success).toBe(false);
 });

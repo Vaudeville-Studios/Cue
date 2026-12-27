@@ -47,3 +47,5 @@ Windows, macOS and Linux packaging passed for the 0.1.2 preview. Native installa
 ## Engine worker checks
 
 On a clean native build, run `bun test tests/worker-isolation.test.ts tests/decoder.test.ts tests/engine.test.ts` after setup. The integration tests use a synthetic loopback engine for every catalog profile and both completion modes. Test real vendor applications separately. After `bun run package`, run `bun scripts/check-package.ts` to unpack the desktop archive and exercise the bundled helper. Run the terminal artifact with `--check-isolation` too. Test a real install and shutdown separately. See [engine worker boundaries](../.github/SECURITY.md#engine-workers).
+
+The desktop accepts a model list of up to 4 MiB by default. In `limits.json`, `discoveryKiB` can be set from 1 to 24,575. The upper bound leaves space for base64 encoding and framing within the worker's 32 MiB message limit. Larger settings prevent startup. Reduce the value and restart Cue.

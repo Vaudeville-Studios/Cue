@@ -9,8 +9,6 @@ import { localDefaults } from "./desktop-policy";
 import { defaultOutput, defaults, type Budget } from "../shared/limits";
 import { studio, hideModels } from "./private-inventory";
 import { z } from "zod";
-import { isolatedDecoder } from "./decoder-process";
-import { workerName } from "./worker-name";
 import { adapters } from "./engine";
 import { join } from "node:path";
 import { jobAuthorization } from "./job-authorization";
@@ -18,10 +16,12 @@ import { connect } from "./connection";
 import { secret, claim, offer, saved, storedPair } from "../shared/protocol";
 import { action, type Snapshot, type DesktopOptions } from "./controls";
 import type { Vault } from "./profiles";
+export class IsolationUnavailable extends Error {}
+
 export async function cueService(
   url: string,
   vault: Vault,
-  engine = adapters(undefined, localDefaults, isolatedDecoder(join(import.meta.dir,workerName))),
+  engine:ReturnType<typeof adapters>,
   {
     policy = localDefaults,
     terminal = false,
@@ -154,7 +154,11 @@ export async function cueService(
     state = "Paused";
   }
   const cancel = () => connection?.cancel();
-  const api = management(url, policy, stop.signal);
+  const device=await engine.device(stop.signal).catch(()=>{
+    authorization?.close();
+    throw new IsolationUnavailable("Cue could not start its isolated device worker. Check that your installation is complete and restart Cue.");
+  });
+  const api = management(url, policy, stop.signal, device.read);
   async function pendingClaim() {
     if (!pending || pair) throw Error("No pending pairing");
     const { account, platform, accent, confirmed } = claim.parse(await api("/pending", pending));
@@ -170,6 +174,10 @@ export async function cueService(
     authorization?.close();
     onClose?.();
   }
+  function lostDevice(){
+    if(!closed){pause();state="Device isolation stopped. Restart Cue.";stop.abort()}
+  }
+  void device.exited.then(lostDevice,lostDevice);
   let checkAfter = 0;
   async function clearPair(reset: boolean) {
     try {
@@ -190,6 +198,7 @@ export async function cueService(
   }
   async function execute(input: unknown) {
     const a = action.parse(input);
+    if(stop.signal.aborted && !["status","quit","pause","cancel"].includes(a.op))throw Error("Restart Cue");
     if (closed || (a.op === "start" && a.pauseRevision !== pauseRevision))
       throw Error();
     if (pair?.twoPhase && !pair.unconfirmed && !connection &&
@@ -389,6 +398,7 @@ export async function cueService(
           policy,
           authorization,
           hidden, textModels,
+          ()=>stillBound(pair!,api),
           () => {
             pause();
             tail = tail.then(() => clearPair(false)).catch(() => {

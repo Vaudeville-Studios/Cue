@@ -1,3 +1,4 @@
+import { transcriptWriter } from "./text-completion";
 import { engineData } from "./engine-data";
 import { z } from "zod";
 import { finish, usage } from "../../sdk/src/schema";
@@ -12,7 +13,7 @@ export const reply = z.union([
   z.strictObject({ error: z.enum(["invalid", "stream", "format"]) }),
 ]);
 export type Decoder = ReturnType<typeof engineData> & {
-  decode: (lines: string[]) => Promise<z.infer<typeof reply>>;
+  decode: (data: Uint8Array | null) => Promise<z.infer<typeof reply>>;
   close: () => void | Promise<void>;
 };
 export type StartDecoder = (
@@ -44,9 +45,30 @@ const event = z.object({
 export const decoder: StartDecoder = async (raw) => {
   let reason: z.infer<typeof finish> | undefined;
   let stats: z.infer<typeof usage> | undefined;
+  const engine = engineData(raw);
+  const utf8 = new TextDecoder("utf-8", { fatal: true });
+  let pending = "",
+    clean = "",
+    filter: ReturnType<typeof transcriptWriter> | undefined;
   return {
-    ...engineData(raw),
-    async decode(lines) {
+    ...engine,
+    async prepare(messages, stop) {
+      if (raw)
+        filter = transcriptWriter(async (part) => {
+          clean += part;
+        }, stop);
+      return engine.prepare(messages);
+    },
+    async decode(data) {
+      let lines;
+      try {
+        lines = (
+          pending + utf8.decode(data ?? undefined, { stream: data !== null })
+        ).split("\n");
+        pending = data === null ? "" : lines.pop()!;
+      } catch {
+        return { error: "invalid" };
+      }
       let text = "",
         done = false;
       for (const line of lines) {
@@ -82,6 +104,11 @@ export const decoder: StartDecoder = async (raw) => {
           return { error: "format" };
         text += raw ? choice.text! : (choice.delta?.content ?? "");
         if (choice.finish_reason) reason = choice.finish_reason;
+      }
+      if (filter) {
+        clean = "";
+        await filter(text, done || data === null);
+        text = clean;
       }
       return { text, done, reason, stats };
     },

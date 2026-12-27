@@ -1,3 +1,4 @@
+import { IsolationUnavailable } from "../desktop/service";
 import { databasePath, UnsafeStorage } from "../desktop/host-files";
 import { checkWorker } from "../desktop/check-worker";
 import embeddedWorker from "../../dist/terminal.cue-worker" with { type: "file" };
@@ -203,7 +204,7 @@ try {
   await run();
 } catch (error) {
   console.error(
-    error instanceof UnsafeStorage
+    error instanceof UnsafeStorage || error instanceof IsolationUnavailable
       ? error.message
       : "Could not continue. Check --help, the terminal, your private settings folder and system vault. Only one remembered session can run.",
   );

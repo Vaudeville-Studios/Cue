@@ -1,8 +1,9 @@
-import { z } from "zod";
+import { receipts } from "./device-reply";
+import type { z } from "zod";
 import { secret, hash, type storedPair } from "../shared/protocol";
 import type { Vault } from "./profiles";
 type Binding = z.infer<typeof storedPair>;
-export const binding = z.strictObject({ bound: z.boolean() });
+export const binding = receipts["/binding"];
 export async function stillBound(
   pair: Binding,
   api: (path: string, token: string) => Promise<unknown>,
@@ -27,7 +28,7 @@ export async function renew(
       await vault.store(JSON.stringify({ ...pair, nextToken: next }));
       pair.nextToken = next;
     }
-    z.strictObject({ renewed: z.literal(true) }).parse(
+    receipts["/renew"].parse(
       await api("/renew", pair.token, { digest: hash(next) }),
     );
   }
@@ -42,7 +43,7 @@ export async function revokeBinding(
   pair: Pick<Binding, "token" | "nextToken">,
   api: (path: string, token: string) => Promise<unknown>,
 ) {
-  const receipt = z.strictObject({ revoked: z.literal(true) });
+  const receipt = receipts["/device"];
   receipt.parse(await api("/device", pair.token));
   if (pair.nextToken) receipt.parse(await api("/device", pair.nextToken));
 }

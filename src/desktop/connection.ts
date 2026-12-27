@@ -1,13 +1,12 @@
 import { maxPacket } from "./decoder-wire";
 import { EngineFailure } from "./engine-issue";
-import { management, relaySocket } from "./management";
-import { stillBound } from "./renew";
+import { relaySocket } from "./management";
 import { openJob } from "./sealed";
 import { fifo } from "./fifo";
 import { waitForIssue, type JobAuthorization } from "./job-authorization";
 import type { Snapshot } from "./controls";
 import { localDefaults } from "./desktop-policy";
-import { defaults, effective, KiB, type Budget } from "../shared/limits";
+import { defaults, KiB, type Budget } from "../shared/limits";
 import { z } from "zod";
 import { type saved, type Event } from "../shared/protocol";
 import { adapters } from "./engine";
@@ -30,6 +29,7 @@ export function connect(
   authorization?: JobAuthorization,
   hidden?: Awaited<ReturnType<typeof import("./private-inventory").hideModels>>,
   textModels: string[] = [],
+  checkBinding?: () => Promise<boolean>,
   onRevoked?: () => void,
 ) {
   if (url.startsWith("https:") && !authorization)
@@ -48,12 +48,16 @@ export function connect(
   const queue = fifo();
   const bytes = Math.max(local.requestKiB, local.responseKiB) * KiB;
   let timer: ReturnType<typeof setTimeout>;
+  function retryLater() {
+    if (stopped) return;
+    status("Offline · retrying");
+    timer = setTimeout(retryOpen, retry + Math.random() * 300);
+    retry = Math.min(retry * 2, 30000);
+  }
   async function retryOpen() {
     try {
-      const bound = await stillBound(
-        pair,
-        management(url, policy, stop.signal),
-      );
+      if (!checkBinding) return;
+      const bound = await checkBinding();
       if (stopped) return;
       if (!bound) {
         if (onRevoked) onRevoked();
@@ -61,25 +65,22 @@ export function connect(
         return;
       }
     } catch {
-      /* WebSocket retry handles an unavailable gateway. */
+      return retryLater();
     }
-    open();
+    void open();
   }
-  function open() {
+  async function open() {
     if (stopped) return;
     status("Connecting");
-    const ws = (socket = relaySocket(url,pair.token));
-    let session = "",
-      limits = local;
-    const seen = new Set<string>();
-    const hello = setTimeout(() => ws.close(), policy.handshakeMs);
     const disconnected = new AbortController();
     const signal = AbortSignal.any([stop.signal, disconnected.signal]);
     const frames = fifo();
+    const routes = hidden ? [...hidden.routes.keys()] : models;
+    let ws: WebSocket;
     function disconnect() {
       disconnected.abort();
       cancel();
-      ws.close();
+      ws?.close();
     }
     function failed() {
       if (signal.aborted) return;
@@ -89,16 +90,26 @@ export function connect(
       );
       disconnect();
     }
-    const parser = engine.relay(signal).then(
-      (worker) => {
-        void worker.exited.then(failed, failed);
-        return worker;
-      },
-      () => {
-        failed();
-        return null;
-      },
-    );
+    let parse;
+    try {
+      const worker = await engine.relay(signal);
+      void worker.exited.then(failed, failed);
+      parse = await worker.bind({
+        account: pair.account,
+        platform: pair.platform,
+        routes,
+        limit,
+        privateMode: !!hidden,
+        local,
+        requests: policy.sessionRequests,
+      });
+      signal.throwIfAborted();
+      ws = socket = relaySocket(url, pair.token);
+    } catch {
+      failed();
+      return;
+    }
+    const hello = setTimeout(() => ws.close(), policy.handshakeMs);
     let backlog = 0;
     const send = (frame: Event) => {
       if (ws.readyState === 1 && ws.bufferedAmount < bytes)
@@ -107,14 +118,9 @@ export function connect(
     };
     ws.onclose = () => {
       disconnected.abort();
-      void parser.then((p) => p?.close()).catch(() => {});
       clearTimeout(hello);
       cancel();
-      if (!stopped) {
-        status("Offline · retrying");
-        timer = setTimeout(retryOpen, retry + Math.random() * 300);
-        retry = Math.min(retry * 2, 30000);
-      }
+      retryLater();
     };
     ws.onerror = disconnect;
     ws.onmessage = async ({ data }) => {
@@ -126,31 +132,23 @@ export function connect(
         if ((backlog += size) > Math.min(bytes * 3 + KiB, maxPacket - 1))
           throw Error();
         const release = await frames.acquire(signal, 1);
-        let msg;
+        let decision;
         try {
-          const worker = await parser;
-          if (!worker) throw Error();
           signal.throwIfAborted();
-          msg = await worker.parse(data);
+          decision = await parse(data);
           signal.throwIfAborted();
           if (ws.readyState !== 1) throw Error();
         } finally {
           backlog -= size;
           release();
         }
+        const { frame: msg, limits, allowed } = decision;
+        const { session } = msg;
         if (msg.op === "hello") {
-          if (
-            session ||
-            msg.account !== pair.account ||
-            msg.platform !== pair.platform
-          )
-            throw Error();
           clearTimeout(hello);
-          session = msg.session;
           retry = 500;
-          limits = effective(local, msg.limits);
           report?.(msg.limits);
-          if (models.length > limits.maxModels) {
+          if (!allowed) {
             status("Select fewer models to meet the relay limit");
             stopped = true;
             ws.close();
@@ -159,7 +157,7 @@ export function connect(
           send({
             op: "inventory",
             session,
-            models: hidden ? [...hidden.routes.keys()] : models,
+            models: routes,
             labels: hidden?.labels,
             limits,
             max_tokens: limit,
@@ -167,7 +165,6 @@ export function connect(
           status("Online");
           return;
         }
-        if (msg.session !== session) throw Error();
         if (msg.op !== "generate_text") {
           const target = jobs.get(msg.id);
           if (msg.op === "cancel") target?.controller.abort();
@@ -176,16 +173,11 @@ export function connect(
         }
         const { id, body, deadline } = msg;
         const resolved = hidden ? hidden.routes.get(body.model) : body.model;
-        if (seen.has(id) || seen.size >= policy.sessionRequests) throw Error();
-        seen.add(id);
         if (
+          !allowed ||
           jobs.size >= limits.parallel + limits.queued ||
-          Buffer.byteLength(JSON.stringify(body)) > limits.requestKiB * KiB ||
           !resolved ||
-          !models.includes(resolved) ||
-          (hidden && msg.proof && "app" in msg.proof) ||
-          deadline <= Date.now() ||
-          body.max_tokens > limit
+          !models.includes(resolved)
         ) {
           activity("Request outside sharing limits", 0, { waitMs: 0 });
           send({ op: "error", session, id, code: "unavailable" });
@@ -312,7 +304,7 @@ export function connect(
           });
         } finally {
           clearTimeout(timeout);
-          jobs.delete(id);
+          if (jobs.get(id) === entry) jobs.delete(id);
           job.abort();
           (await slot)?.();
           activity(result, Date.now() - start, {
@@ -328,7 +320,7 @@ export function connect(
       }
     };
   }
-  open();
+  void open();
   return {
     cancel,
     counts: queue.counts,

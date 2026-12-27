@@ -1,4 +1,5 @@
-import { z } from "zod";
+import { receipts } from "./device-reply";
+import type { z } from "zod";
 import { hash, secret, type saved } from "../shared/protocol";
 import type { Vault } from "./profiles";
 export async function changeAppKey(
@@ -16,7 +17,7 @@ export async function changeAppKey(
   delete pair.appHash;
   pair.appCleanup = true;
   const digest = value ? hash(value) : undefined;
-  z.strictObject({ rotated: z.literal(true) }).parse(
+  receipts["/api-key"].parse(
     await api("/api-key", pair.token, { digest: digest ?? null }),
   );
   await vault.store(

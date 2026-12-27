@@ -1,8 +1,9 @@
+import { maxPacket } from "./decoder-wire";
 import { z } from "zod";
 import { join } from "node:path";
 import { checkDataFile, dataDirectory, readData } from "./host-files";
 import { writeFileSync } from "node:fs";
-import { defaults, signatureSeconds } from "../shared/limits";
+import { defaults, signatureSeconds, KiB } from "../shared/limits";
 const count = z.int().positive();
 const ms = count.max(2 ** 31 - 1);
 export const desktopPolicy = z.strictObject({
@@ -10,7 +11,9 @@ export const desktopPolicy = z.strictObject({
   updateMiB: count.default(512),
   updateMs: ms.default(180000),
   controlKiB: count.default(32),
-  discoveryKiB: count.default(defaults.responseKiB),
+  discoveryKiB: count
+    .max(Math.floor((maxPacket * 3) / 4 / KiB) - 1)
+    .default(defaults.responseKiB),
   launcherMs: ms.optional(), // Read pre-isolation limits files.
   discoveryMs: ms.default(2500),
   managementMs: ms.default(8000),

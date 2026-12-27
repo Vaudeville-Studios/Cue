@@ -1,3 +1,4 @@
+import {adapters} from "./test-engines";
 import { defaults } from "../src/shared/limits";
 import { admission, clientAddress } from "../src/relay/admission";
 import { cueService } from "../src/desktop/service";
@@ -98,10 +99,12 @@ test("desktop rejects oversized and malformed pairing replies without storing cr
     store: async () => {
       writes++;
     },
-  });
+  },adapters());
   try {
-    await expect(service.execute({ op: "pair" })).rejects.toThrow();
-    await expect(service.execute({ op: "pair" })).rejects.toThrow();
+    for(let i=0;i<2;i++){
+      const rejection=await service.execute({op:"pair"}).catch((error:unknown)=>error);
+      expect(rejection).toBeInstanceOf(Error);
+    }
     expect(await service.execute({ op: "pair" })).toMatchObject({
       platform: "Fixture",
     });

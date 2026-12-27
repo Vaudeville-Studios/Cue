@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { chat } from "../../sdk/src/schema";
+import { samplers } from "./samplers";
 import { transcript } from "./text-completion";
 
 // No engine address, model selection, credentials or execution controls on this channel.
@@ -16,15 +17,21 @@ export const messages = chat.shape.messages;
 export const prompt = z.strictObject({ prompt: z.string() });
 export const turns = z.strictObject({ messages });
 export const operation = z.discriminatedUnion("op", [
-  z.strictObject({ op: z.literal("discover"), json: z.string() }),
-  z.strictObject({ op: z.literal("prepare"), messages }),
-  z.strictObject({ op: z.literal("decode"), lines: z.array(z.string()) }),
+  z.strictObject({ op: z.literal("discover"), data: z.base64() }),
+  z.strictObject({
+    op: z.literal("prepare"),
+    messages,
+    stop: samplers.shape.stop,
+  }),
+  z.strictObject({ op: z.literal("decode"), data: z.base64().nullable() }),
 ]);
 export const engineData = (raw: boolean) => ({
-  async discover(json: string) {
-    return catalog.parse(JSON.parse(json)).data;
+  async discover(data: Uint8Array) {
+    return catalog.parse(
+      JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(data)),
+    ).data;
   },
-  async prepare(input: z.infer<typeof messages>) {
+  async prepare(input: z.infer<typeof messages>, _stop?: string[]) {
     return raw ? { prompt: transcript(input) } : { messages: input };
   },
 });
