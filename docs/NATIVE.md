@@ -30,6 +30,16 @@ Inspect artifacts/ on the target host. The manual private workflow stages Mac an
 
 ## Native acceptance
 
-Use a disposable OS account and synthetic engine. Confirm icons, first launch, offline discovery, readable controls, pairing code handoff, and cancellation. Lock the vault and check for clear errors. Verify a clean restart restores choices while keeping sharing paused. Exercise window close, tray restore, pause, quit and relaunch with and without tray support. Revoke, restart and confirm access stays revoked. Check uninstall and manually remove any OS login entry. Record OS, CPU, WebView version, artifact checksum and results.
+Use a disposable OS account and synthetic engine. Confirm icons, first launch, offline discovery, readable controls, pairing code handoff, and cancellation. Lock the vault and check for clear errors. Verify a clean restart restores choices while keeping sharing paused. Revoke, restart and confirm access stays revoked. Check uninstall and manually remove any OS login entry. Record OS, CPU, WebView version, artifact checksum and results.
+
+### Tray checks
+
+On Windows the tray icon opens a native popup in a separate worker. Confirm the build includes `Resources/app/windows-menu.js`. Use the actual tray menu for these checks. Calling the application handlers directly skips native selection.
+
+1. Dismiss the menu. Sharing and visibility should stay unchanged.
+2. Hide and reopen the same window. Leave the menu open during a synthetic generation and confirm the reply continues.
+3. Cancel a running generation. Confirm it stops and a new request still works. Pause sharing and confirm new requests stop.
+4. Hide the window and choose Quit. Check that the icon, process and local listener disappear. Relaunch and verify sharing starts paused.
+5. Close the window with and without tray support and verify the same shutdown behavior.
 
 Windows, macOS and Linux packaging passed for the 0.1.1 preview. Native installation and operating-system behavior still need the checks above.

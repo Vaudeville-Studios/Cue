@@ -61,8 +61,11 @@ async function launch() {
       ? (code) => openExternal(pairingPage + "#" + code)
       : undefined,
     onClose: () => {
-      shutdown?.();
-      quit();
+      try {
+        shutdown?.();
+      } finally {
+        quit();
+      }
     },
     trayAvailable: () => tray.visible,
   });
@@ -81,6 +84,9 @@ async function launch() {
       return window;
     },
     app,
+    windows
+      ? () => new Worker(join(RESOURCES_FOLDER, "app", "windows-menu.js"))
+      : undefined,
   );
 }
 try {

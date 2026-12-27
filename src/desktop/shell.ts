@@ -13,12 +13,22 @@ type Service = Pick<
 >;
 
 export function attachShell(
-  tray: Pick<Tray, "visible" | "on" | "setMenu">,
+  tray: Pick<Tray, "visible" | "on" | "setMenu" | "remove">,
   create: () => Window,
   app: Service,
+  popup?: () => Pick<
+    Worker,
+    "onmessage" | "onerror" | "postMessage" | "terminate"
+  >,
 ) {
   let current: Window | undefined;
+  let active: ReturnType<NonNullable<typeof popup>> | undefined;
   let quitting = false;
+  function quit() {
+    if (quitting) return;
+    quitting = true;
+    app.close();
+  }
   function open() {
     if (quitting) return;
     if (current) {
@@ -32,9 +42,7 @@ export function attachShell(
     window.on("close", () => {
       if (current !== window) return;
       current = undefined;
-      if (quitting) return;
-      quitting = true;
-      app.close();
+      quit();
     });
   }
   const commands = [
@@ -42,13 +50,25 @@ export function attachShell(
     { label: "Hide window", run: () => current?.hide() },
     { label: "Pause sharing", run: app.pause },
     { label: "Cancel generation", run: app.cancel },
-    { label: `Quit ${brand.name}`, run: app.close },
+    { label: `Quit ${brand.name}`, run: quit },
   ];
+  function select(action: unknown) {
+    const command = commands.find((item) => item.label === action);
+    if (command)
+      queueMicrotask(() => {
+        if (!quitting) command.run();
+      });
+  }
   if (tray.visible) {
     try {
-      tray.setMenu(
-        commands.map(({ label }) => ({ type: "normal", label, action: label })),
-      );
+      if (!popup)
+        tray.setMenu(
+          commands.map(({ label }) => ({
+            type: "normal",
+            label,
+            action: label,
+          })),
+        );
       tray.on("tray-clicked", (event) => {
         if (
           quitting ||
@@ -59,15 +79,35 @@ export function attachShell(
           return;
         const data = event.data;
         if (!data || typeof data !== "object" || !("action" in data)) return;
-        const command = commands.find((item) => item.label === data.action);
-        if (command) queueMicrotask(command.run);
+        if (!popup) return select(data.action);
+        if (data.action !== "" || active) return;
+        try {
+          const menu = (active = popup());
+          function finish(action?: unknown) {
+            if (active !== menu) return;
+            active = undefined;
+            menu.terminate();
+            if (action === null) open();
+            else select(action);
+          }
+          menu.onmessage = (event) => finish(event.data);
+          menu.onerror = () => finish(null);
+          menu.postMessage(commands.map(({ label }) => label));
+        } catch {
+          active?.terminate();
+          active = undefined;
+          open();
+        }
       });
     } catch {
-      tray.visible = false;
+      tray.remove();
     }
   }
   open();
   return () => {
     quitting = true;
+    active?.terminate();
+    active = undefined;
+    if (tray.visible) tray.remove();
   };
 }

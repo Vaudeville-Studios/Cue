@@ -9,6 +9,9 @@ export default {
   build: {
     bun: { entrypoint: "dist/main.js" },
     copy: {
+      ...(process.platform === "win32"
+        ? { "dist/windows-menu.js": "windows-menu.js" }
+        : {}),
       "dist/cue.png": "views/cue.png",
       LICENSE: "LICENSE",
       "branding/fonts/LICENSE.txt": "font-license.txt",

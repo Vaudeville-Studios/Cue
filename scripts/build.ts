@@ -6,7 +6,7 @@ if (!process.env.BRIDGE_URL)
   console.log("Discovery preview. No platform relay configured.");
 await renderIcon();
 await Bun.build({
-  entrypoints: ["src/desktop/main.ts"],
+  entrypoints: ["src/desktop/main.ts", "src/desktop/windows-menu.ts"],
   outdir: "dist",
   target: "bun",
   external: ["electrobun/*"],
