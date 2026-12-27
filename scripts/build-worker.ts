@@ -1,5 +1,5 @@
-import { mkdirSync } from "node:fs";
-import { join } from "node:path";
+import { mkdirSync, copyFileSync } from "node:fs";
+import { join, dirname, resolve } from "node:path";
 
 export const nativeTarget =
   (process.platform === "win32" ? "windows" : process.platform) +
@@ -20,6 +20,7 @@ export function compileWorker(
     throw Error(
       "Build macOS targets on macOS to apply App Sandbox entitlements",
     );
+  mkdirSync(dirname(output), { recursive: true });
   run([
     process.execPath,
     "build",
@@ -32,6 +33,8 @@ export function compileWorker(
     output,
   ]);
   if (target.startsWith("darwin-")) {
+    const app = resolve(dirname(output), "../..");
+    copyFileSync("scripts/worker.plist", join(app, "Contents", "Info.plist"));
     run([
       "/usr/bin/codesign",
       "--force",
@@ -41,9 +44,9 @@ export function compileWorker(
       "com.rolecallstudios.cue.worker",
       "--entitlements",
       "scripts/worker.entitlements",
-      output,
+      app,
     ]);
-    run(["/usr/bin/codesign", "--verify", "--strict", output]);
+    run(["/usr/bin/codesign", "--verify", "--strict", app]);
   }
 }
 export function buildWorker() {

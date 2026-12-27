@@ -1,6 +1,8 @@
+import { workerFiles } from "../src/desktop/worker-name";
+import { join } from "node:path";
 import { compileWorker, nativeTarget } from "./build-worker";
 import { trust } from "./build-trust";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 import { brand } from "../src/shared/brand";
 import { z } from "zod";
 const target = z
@@ -16,11 +18,16 @@ const filename =
 mkdirSync("artifacts", { recursive: true });
 mkdirSync("dist", { recursive: true });
 const helper = "dist/terminal.cue-worker";
-compileWorker(target.startsWith("windows-") ? helper + ".exe" : helper, target);
-if (target.startsWith("windows-")) {
-  const { copyFileSync } = await import("node:fs");
-  copyFileSync(helper + ".exe", helper);
-}
+const paths = workerFiles(target.split("-")[0]);
+const folder = join("dist", "terminal-" + target);
+compileWorker(join(folder, paths[0]), target);
+await Bun.Archive.write(
+  helper,
+  Object.fromEntries(
+    paths.map((file) => [file, readFileSync(join(folder, file))]),
+  ),
+  { compress: "gzip" },
+);
 const result = Bun.spawnSync(
   [
     process.execPath,

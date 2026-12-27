@@ -1,4 +1,4 @@
-import { workerName } from "./src/desktop/worker-name";
+import { workerAsset } from "./src/desktop/worker-name";
 import { version } from "./package.json";
 import { brand } from "./src/shared/brand";
 export default {
@@ -10,7 +10,7 @@ export default {
   build: {
     bun: { entrypoint: "dist/main.js" },
     copy: {
-      ["dist/" + workerName]: workerName,
+      ["dist/" + workerAsset]: workerAsset,
       ...(process.platform === "win32"
         ? { "dist/windows-menu.js": "windows-menu.js" }
         : {}),

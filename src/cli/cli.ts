@@ -1,8 +1,8 @@
 import embeddedWorker from "../../dist/terminal.cue-worker" with { type: "file" };
 import { isolatedDecoder } from "../desktop/decoder-process";
-import { workerName } from "../desktop/worker-name";
+import { workerName, workerFiles } from "../desktop/worker-name";
 import { terminalInput } from "./terminal-input";
-import { join } from "node:path";
+import { join, dirname } from "node:path";
 import { homedir, tmpdir } from "node:os";
 import {
   writeFileSync,
@@ -73,13 +73,20 @@ async function withWorker(
   const dir = mkdtempSync(join(tmpdir(), "cue-worker-"));
   try {
     const executable = join(dir, workerName);
-    writeFileSync(
-      executable,
-      await Bun.file(embeddedWorker)
-        .arrayBuffer()
-        .then((data) => new Uint8Array(data)),
-      { mode: 0o700, flag: "wx" },
+    const archive = new Bun.Archive(
+      await Bun.file(embeddedWorker).arrayBuffer(),
     );
+    const files = await archive.files();
+    for (const name of workerFiles(process.platform)) {
+      const file = files.get(name);
+      if (!file) throw Error("Incomplete worker bundle");
+      const dest = join(dir, name);
+      mkdirSync(dirname(dest), { recursive: true, mode: 0o700 });
+      writeFileSync(dest, new Uint8Array(await file.arrayBuffer()), {
+        mode: name === workerName ? 0o700 : 0o600,
+        flag: "wx",
+      });
+    }
     await action(isolatedDecoder(executable));
   } finally {
     rmSync(dir, { recursive: true, force: true, maxRetries: 4 });

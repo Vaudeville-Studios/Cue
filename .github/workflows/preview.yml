@@ -37,32 +37,8 @@ jobs:
         with:
           node-version: 22
       - run: bun install --frozen-lockfile
-      - name: Check standalone worker startup
-        if: runner.os != 'Windows'
-        shell: bash
-        run: |
-          echo '{"op":"decode","lines":["data: [DONE]"]}' | dist/cue-worker chat
-      - name: Diagnose Linux worker startup
-        if: failure() && runner.os == 'Linux'
-        run: |
-          echo '{"op":"decode","lines":["data: [DONE]"]}' | strace -f -o "$RUNNER_TEMP/worker.log" dist/cue-worker chat || true
-          grep 'EPERM' "$RUNNER_TEMP/worker.log" | head -15
       - name: Verify native isolation before UI tests
         run: bun test tests/decoder.test.ts tests/worker-isolation.test.ts
-      - name: Diagnose macOS worker startup
-        if: failure() && runner.os == 'macOS'
-        run: |
-          codesign -d --entitlements - dist/cue-worker
-          root="$RUNNER_TEMP/CueProbe.app"
-          mkdir -p "$root/Contents/MacOS"
-          cp dist/cue-worker "$root/Contents/MacOS/"
-          defaults write "$root/Contents/Info.plist" CFBundleIdentifier com.rolecallstudios.cue.probe
-          defaults write "$root/Contents/Info.plist" CFBundleExecutable cue-worker
-          defaults write "$root/Contents/Info.plist" CFBundlePackageType APPL
-          codesign --force --sign - --entitlements scripts/worker.entitlements "$root"
-          echo '{"op":"decode","lines":["data: [DONE]"]}' | "$root/Contents/MacOS/cue-worker" chat || true
-          /usr/bin/log show --last 2m --style compact --predicate 'process == "cue-worker" OR (process == "secinitd" AND eventMessage CONTAINS "cue-worker")' | tail -35
-          grep -h -E 'exception|termination|asi"|libsecinit|sandbox_init' ~/Library/Logs/DiagnosticReports/cue-worker*.ips | cut -c1-1350 | tail -12
       - run: bunx playwright install --with-deps chromium --only-shell
       - if: runner.os != 'Windows'
         run: bunx playwright install --with-deps webkit
