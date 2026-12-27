@@ -44,7 +44,6 @@ export function renderEngines(
     port: address,
     latencyMs,
     state,
-    canStart,
   } of data.engines) {
     const row = document.createElement("div");
     row.className = "row";
@@ -53,7 +52,7 @@ export function renderEngines(
     const labels = {
       ready: "Models available",
       empty: "Running, no local models",
-      offline: "Offline",
+      offline: "Offline. Start the engine, then scan again.",
       auth: "Check the local API key",
       route: "Check the port and /v1 API",
       timeout: "Timed out. Scan again",
@@ -67,12 +66,6 @@ export function renderEngines(
       address +
       (latencyMs !== undefined ? " / scan " + latencyMs + " ms" : "");
     row.append(text, host);
-    if (canStart) {
-      const button = document.createElement("button");
-      button.textContent = "Start " + engineLabel(name);
-      button.onclick = () => void act("launch", name);
-      row.append(button);
-    }
     const tools = (el("engineTools") as HTMLTemplateElement).content.cloneNode(true) as DocumentFragment;
     for (const button of tools.querySelectorAll("button")) {
       const action = button.dataset.action;

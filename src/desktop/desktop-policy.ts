@@ -10,7 +10,7 @@ export const desktopPolicy = z.strictObject({
   updateMs: ms.default(180000),
   controlKiB: count.default(32),
   discoveryKiB: count.default(defaults.responseKiB),
-  launcherMs: ms.default(30000),
+  launcherMs: ms.optional(), // Read pre-isolation limits files.
   discoveryMs: ms.default(2500),
   managementMs: ms.default(8000),
   bindingMs: ms.default(5000),

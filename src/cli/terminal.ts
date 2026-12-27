@@ -12,8 +12,6 @@ export const help = [
   "scan                          Find models on configured loopback ports",
   "configure <engine> <port> [key]   Add or replace a profile. Type key literally for a hidden prompt",
   "remove <engine>               Remove a profile while paused",
-  "launch <engine>               Start a supported installed engine",
-  "engine-startup on|off         Launch remembered engines on first scan",
   "limits [field=value ...]      Inspect or stage limits while paused",
   "share <engine/model> [...]    Share only these exact models",
   "resume                        Share the remembered selection",
@@ -30,7 +28,6 @@ export const help = [
 export function terminal(
   service: CueService,
   secret: (prompt: string) => Promise<string>,
-  remember = false,
 ) {
   let pending:
     { platform: string; account: string; comparison: string; confirmed:true } | undefined;
@@ -48,8 +45,6 @@ export function terminal(
       "Remembered " + (s.remembered.join(" ") || "none"),
       s.counts &&
         "Active " + s.counts.active + " / waiting " + s.counts.waiting,
-      s.engineStartup !== undefined &&
-        "Engine startup " + (s.engineStartup ? "on" : "off"),
       s.preferenceWarning,
     ]
       .filter(Boolean)
@@ -64,7 +59,6 @@ export function terminal(
           e.port,
           e.state,
           e.latencyMs === undefined ? "" : e.latencyMs + "ms",
-          e.canStart ? "launch available" : "",
         ]
           .join(" ")
           .trim(),
@@ -173,18 +167,9 @@ export function terminal(
       await service.execute({ op, profile: row });
       return inventory();
     }
-    if ((op === "remove" || op === "launch") && args.length === 1) {
+    if (op === "remove" && args.length === 1) {
       await service.execute({ op, engine: first });
       return inventory();
-    }
-    if (
-      op === "engine-startup" &&
-      args.length === 1 &&
-      (first === "on" || first === "off")
-    ) {
-      if (!remember) return "Engine startup requires --remember.";
-      await service.execute({ op: "engineStartup", enabled: first === "on" });
-      return report();
     }
     const { limit, limits } = edited ?? s;
     if (op === "limits") {

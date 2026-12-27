@@ -102,7 +102,8 @@ for (const ending of ["revoke", "reset", "retry reset"])
         expect(await run("approve")).toContain("Paused");
         expect(await admin.models(account)).toHaveLength(0);
         expect(await run("share ollama/absent")).toContain("exact name");
-        expect(await run("engine-startup on")).toContain("--remember");
+        expect(await run("engine-startup on")).toContain("Unknown command");
+        expect(await run("launch ollama")).toContain("Unknown command");
         expect(await run("limits parallel=0")).toContain("failed");
         expect(await run("limits limit=512 queued=1")).toContain("Staged");
         await run("share " + name);

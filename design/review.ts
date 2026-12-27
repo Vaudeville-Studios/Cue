@@ -1,4 +1,3 @@
-import { localDefaults } from "../src/desktop/desktop-policy";
 import { catalog } from "../src/shared/catalog";
 import { brand } from "../src/shared/brand";
 import { styles as tokens, svg, image } from "../ui/identity";
@@ -64,7 +63,7 @@ source = source
   .replace(
     '<script type="module">',
     () =>
-      `<script>const launcherMs=${localDefaults.launcherMs},previewCatalog=${JSON.stringify(catalog)},defaultMark=${defaultMark},pages=${JSON.stringify(pages)},defaults=${JSON.stringify(defaults)},marks=${JSON.stringify(options.map(({ art }) => image(art, 30)))},relayGlyph=${JSON.stringify(icon(glyphs.Relay, 40))};${logic}</script><script type="module">`,
+      `<script>const previewCatalog=${JSON.stringify(catalog)},defaultMark=${defaultMark},pages=${JSON.stringify(pages)},defaults=${JSON.stringify(defaults)},marks=${JSON.stringify(options.map(({ art }) => image(art, 30)))},relayGlyph=${JSON.stringify(icon(glyphs.Relay, 40))};${logic}</script><script type="module">`,
   )
   .replace(/history\.replaceState\([^;]+;/g, "")
   .replaceAll("sessionStorage", "previewStorage")

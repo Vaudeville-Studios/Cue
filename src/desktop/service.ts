@@ -18,7 +18,6 @@ import { connect } from "./connection";
 import { secret, claim, offer, saved, storedPair } from "../shared/protocol";
 import { action, type Snapshot, type DesktopOptions } from "./controls";
 import type { Vault } from "./profiles";
-import { catalog } from "../shared/catalog";
 export async function cueService(
   url: string,
   vault: Vault,
@@ -33,7 +32,6 @@ export async function cueService(
     trayAvailable = false,
     preferencesDir,
     openPairing,
-    launcher,
     startup,
   }: DesktopOptions = {},
 ) {
@@ -67,8 +65,6 @@ export async function cueService(
       : undefined;
   }
   const restored = await localChoices()?.read();
-  let engineStartup = restored?.engineStartup ?? false;
-  let firstScan = true;
   let remembered = restored?.models ?? [], textModels = restored?.textModels ?? [],
     preferenceWarning =
       pair?.preferenceKey && !restored
@@ -110,10 +106,6 @@ export async function cueService(
       name,
       port,
       state,
-      canStart:
-        port === catalog[name]?.port &&
-        state === "offline" &&
-        !!launcher?.available(name),
     }));
   }
   const stop = new AbortController();
@@ -124,17 +116,12 @@ export async function cueService(
       updateStatus,
       downloading: source ? downloading : undefined,
       pauseRevision,
-      launcherMs: policy.launcherMs,
       state,
       counts: connection?.counts(),
       nickname: pair?.nickname,
       name: studio(pair?.deviceId || deviceId || previewId),
       url,
       startup: login,
-      engineStartup:
-        launcher && preferencesDir && remembered.length
-          ? engineStartup
-          : undefined,
       engines,
       modelStates,
       trayAvailable:
@@ -180,7 +167,6 @@ export async function cueService(
     stop.abort();
     pause();
     authorization?.close();
-    launcher?.close();
     onClose?.();
   }
   let checkAfter = 0;
@@ -194,7 +180,6 @@ export async function cueService(
     }
     if (pair) pair.unconfirmed = true;
     await vault.store(null);
-    engineStartup = false;
     remembered = []; textModels = [];
     limit = defaultOutput;
     limits = defaults;
@@ -237,23 +222,14 @@ export async function cueService(
         const remainingText = textModels.filter(m=>remaining.includes(m));
         const prefs = localChoices();
         if (remaining.length)
-          await prefs?.write({ models: remaining, textModels: remainingText, limit, limits }, false);
+          await prefs?.write({ models: remaining, textModels: remainingText, limit, limits });
         else await prefs?.clear();
         await engine.local.update(
           name,
           a.op === "configure" ? a.profile : undefined,
         );
         remembered = remaining; textModels = remainingText;
-        engineStartup = false;
         await scan();
-        break;
-      }
-      case "engineStartup": {
-        const choices = localChoices();
-        if (!launcher || !choices || !remembered.length)
-          throw Error("Unavailable");
-        await choices.write({ models: remembered, textModels, limit, limits }, a.enabled);
-        engineStartup = a.enabled;
         break;
       }
       case "startup":
@@ -261,34 +237,8 @@ export async function cueService(
         startup.set(a.enabled);
         login = startup.read();
         break;
-      case "launch":
-        if (
-          !launcher ||
-          !engines.some((row) => row.name === a.engine && row.canStart)
-        )
-          throw Error("Unavailable");
-        if ((await engine.discover(a.engine, stop.signal)).state === "offline" && !closed)
-          launcher.start(a.engine);
-        await scan();
-        break;
       case "scan":
         await scan();
-        if (firstScan && engineStartup && launcher && !closed) {
-          for (const row of engines) {
-            if (
-              row.canStart &&
-              remembered.some((m) => m.startsWith(row.name + "/"))
-            ) {
-              try {
-                launcher.start(row.name);
-              } catch {
-                preferenceWarning =
-                  "An engine could not start. Open it manually and scan again.";
-              }
-            }
-          }
-        }
-        firstScan = false;
         break;
       case "pairBrowser":
       case "pair": {
@@ -398,13 +348,10 @@ export async function cueService(
         shared = a.models; textModels = a.textModels ?? [];
         limit = a.limit;
         limits = a.limits;
-        if (shared.some((model) => !remembered.includes(model)))
-          engineStartup = false;
         remembered = shared;
         try {
           await localChoices()?.write(
             { models: shared, textModels, limit, limits },
-            engineStartup,
           );
           preferenceWarning = "";
         } catch {

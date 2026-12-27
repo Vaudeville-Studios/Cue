@@ -65,14 +65,6 @@ function launch() {
           login = v;
         },
       },
-      launcher: {
-        available: () => true,
-        start: (name) => {
-          assert.equal(name, "ollama");
-          running = true;
-        },
-        close: () => {},
-      },
       openPairing(code) {
         openedCode = code;
         return true;
@@ -136,7 +128,10 @@ try {
   await page.click("#servers summary");
   await page.selectOption("#serverChoices", "ollama");
   await page.click("#saveServer");
-  await page.getByRole("button", { name: "Start Ollama" }).click();
+  await page.getByText(/Ollama \/ Offline/).waitFor();
+  assert.equal(await page.getByRole("button", {name:"Start Ollama"}).count(),0);
+  running=true;
+  await page.click("#scan");
   await page.getByText("Ollama / Models available").waitFor();
   assert(running);
   assert.equal(await page.getByRole("checkbox").count(), 0);
@@ -168,7 +163,9 @@ try {
   const trash = page.getByRole("button",{name:"Delete llama.cpp / second",exact:true});
   await page.setViewportSize({width:345,height:740});
   assert(await page.evaluate<boolean>("document.documentElement.scrollWidth<=innerWidth"));
+  await trash.scrollIntoViewIfNeeded();
   await trash.click();
+  await page.waitForSelector("#deleteEngineDialog[open]");
   assert.match(await page.innerText("#deleteEngineDialog"),/8083/);
   await page.keyboard.press("Escape");
   assert.equal(await page.locator("#engines .row").count(),4);
@@ -393,8 +390,7 @@ try {
   await page.waitForTimeout(100);
   assert.equal(await page.evaluate("tracker.disconnect();window.edits"), 0);
   assert(await page.evaluate("document.querySelector('#resetCue').getBoundingClientRect().bottom <= innerHeight+1"));
-  await page.click("#engineStartup");
-  await page.waitForSelector('#engineStartup[aria-pressed="true"]');
+  assert.equal(await page.locator("#engineStartup").count(),0);
   await page.click("#pause");
   await page.getByText("Paused", { exact: true }).waitFor();
   app.close();
@@ -403,10 +399,8 @@ try {
   await page.goto(app.url);
   await page.click("#accountToggle");
   await page.getByText("Paused", { exact: true }).waitFor();
-  await page.getByText("Ollama / Models available").waitFor();
-  assert(running);
-  running=false;
-  await page.click("#scan");
+  await page.getByText(/Ollama \/ Offline/).waitFor();
+  assert(!running);
   await page.waitForSelector("#models input:checked",{state:"detached"});
   running=true;
   await page.click("#scan");
@@ -441,7 +435,7 @@ try {
   );
   app = await launch();
   await page.goto(app.url);
-  await page.getByRole("button", { name: "Start Ollama" }).waitFor();
+  await page.getByText(/Ollama \/ Offline/).waitFor();
   assert.equal(
     await page.locator("#limit").inputValue(),
     String(defaultOutput),

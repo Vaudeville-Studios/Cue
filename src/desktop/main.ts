@@ -19,7 +19,6 @@ import {
 import { join } from "node:path";
 import { readDesktopPolicy } from "./desktop-policy";
 import { desktop } from "./desktop";
-import { installedEngines } from "./engine-launch";
 import { adapters } from "./engine";
 import { attachShell } from "./shell";
 declare const INVENTORY_PUBLIC: string;
@@ -49,7 +48,6 @@ async function launch() {
     inventoryPin: INVENTORY_PUBLIC,
     generationKey: GENERATION_PUBLIC,
     port: brand.port,
-    launcher: installedEngines(policy.launcherMs),
     startup: BuildConfig.getSync().isPackaged ? installedStartup() : undefined,
     preferencesDir: join(paths.userData, "choices"),
     windowAction: windows

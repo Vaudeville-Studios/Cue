@@ -33,7 +33,7 @@ export const action = z.discriminatedUnion("op", [
     ]),
   }),
   z.strictObject({
-    op: z.enum(["startup", "engineStartup"]),
+    op: z.literal("startup"),
     enabled: z.boolean(),
   }),
   z.strictObject({op:z.literal("reset"),confirm:z.literal("erase")}),
@@ -43,7 +43,6 @@ export const action = z.discriminatedUnion("op", [
   }),
   z.strictObject({ op: z.literal("configure"), profile }),
   z.strictObject({ op: z.literal("remove"), engine: profile.shape.engine }),
-  z.strictObject({ op: z.literal("launch"), engine: profile.shape.engine }),
   z.strictObject({
     op: z.literal("approve"),
     ...identity.shape,
@@ -61,7 +60,6 @@ export type Snapshot = {
   updateStatus?: string;
   downloading?: boolean;
   pauseRevision: number;
-  launcherMs: number;
   engines: {
     name: Engine;
     port: number;
@@ -69,10 +67,8 @@ export type Snapshot = {
     state: Awaited<
       ReturnType<ReturnType<typeof adapters>["discover"]>
     >["state"];
-    canStart: boolean;
   }[];
   startup?: boolean;
-  engineStartup?: boolean;
   trayAvailable: boolean;
   browserPairing: boolean;
   remembered: string[];
@@ -108,7 +104,6 @@ export type Snapshot = {
 };
 
 import type { Startup } from "./startup";
-import type { Launcher } from "./engine-launch";
 import type { localDefaults } from "./desktop-policy";
 export type DesktopOptions = {
   terminal?: boolean;
@@ -116,7 +111,6 @@ export type DesktopOptions = {
   generationKey?: string;
   signingOrigin?: string;
   startup?: Startup;
-  launcher?: Launcher;
   policy?: typeof localDefaults;
   port?: number;
   pairingPage?: string;

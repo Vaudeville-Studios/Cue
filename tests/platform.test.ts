@@ -1,22 +1,9 @@
-﻿import { test, expect } from "bun:test";
-import { enginePrograms } from "../src/desktop/engine-launch";
+import { test, expect } from "bun:test";
+import { action } from "../src/desktop/controls";
 import { origin } from "../src/shared/protocol";
-test("native launchers use fixed host-specific paths", () => {
-  expect(enginePrograms("darwin", "/Users/test")).toEqual({
-    lmstudio: "/Users/test/.lmstudio/bin/lms",
-    ollama: "/Applications/Ollama.app/Contents/Resources/ollama",
-  });
-  expect(enginePrograms("linux", "/home/test")).toEqual({
-    lmstudio: "/home/test/.lmstudio/bin/lms",
-    ollama: "/usr/local/bin/ollama",
-  });
-  expect(enginePrograms("win32", "C:\\test", "D:\\Local").ollama).toBe(
-    "D:\\Local\\Programs\\Ollama\\ollama.exe",
-  );
-  expect(
-    enginePrograms("win32", "C:\\test", "relative").ollama,
-  ).toBeUndefined();
-  expect(enginePrograms("freebsd", "/home/test")).toEqual({});
+test("control requests cannot launch an engine or schedule one", () => {
+  expect(action.safeParse({op:"launch",engine:"ollama"}).success).toBe(false);
+  expect(action.safeParse({op:"engineStartup",enabled:true}).success).toBe(false);
 });
 test("packaged builds reject literal addresses, local names and URL overrides", () => {
   for (const host of [

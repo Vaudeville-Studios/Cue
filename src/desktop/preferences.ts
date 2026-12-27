@@ -19,7 +19,7 @@ import { selection } from "./controls";
 const stored = selection.extend({
   version: z.literal(1),
   engineStartup: z.boolean().optional(),
-});
+}).transform(({engineStartup: _legacy, ...choice}) => choice);
 export function preferences(
   directory: string,
   pair: z.infer<typeof saved>,
@@ -51,12 +51,12 @@ export function preferences(
         return undefined;
       }
     },
-    async write(choice: z.infer<typeof selection>, engineStartup = false) {
+    async write(choice: z.infer<typeof selection>) {
       const tmp = path + "." + secret() + ".tmp";
       mkdirSync(directory, { recursive: true, mode: 0o700 });
       try {
         const raw = JSON.stringify(
-          stored.parse({ ...choice, version: 1, engineStartup }),
+          stored.parse({ ...choice, version: 1 }),
         );
         const preferenceKey = secret();
         const data = await new CompactEncrypt(Buffer.from(raw))

@@ -17,7 +17,6 @@ import { brand } from "../shared/brand";
 import { cueService } from "../desktop/service";
 import { vault } from "../desktop/vault";
 import { adapters } from "../desktop/engine";
-import { installedEngines } from "../desktop/engine-launch";
 import { readDesktopPolicy } from "../desktop/desktop-policy";
 import { terminal, help } from "./terminal";
 import type { Vault } from "../desktop/profiles";
@@ -141,7 +140,6 @@ async function session(
         generationKey: GENERATION_PUBLIC || undefined,
         policy,
         preferencesDir: join(dir, "choices"),
-        launcher: installedEngines(policy.launcherMs),
       },
     );
     const input = terminalInput(
@@ -165,7 +163,7 @@ async function session(
       if (!text) throw Error("Cancelled");
       return text;
     };
-    const command = terminal(service, secret, remember);
+    const command = terminal(service, secret);
     try {
       console.log(brand.name + " / " + RELAY_ORIGIN);
       console.log(

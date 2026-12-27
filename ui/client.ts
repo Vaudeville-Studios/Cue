@@ -39,7 +39,6 @@ let waiting = false,
   claim: Account | undefined,
   snapshot: Snapshot | undefined;
 let queued: (() => void) | undefined;
-let retryUntil = 0;
 let edited = false, applying = false, shareError = "";
 let busy = false,
   stopped = false,
@@ -169,8 +168,6 @@ function render(data: Snapshot) {
     snapshot?.models.join("\n") !== data.models.join("\n")
   )
     list(data, reset);
-  if (!snapshot && data.engineStartup && data.engines.some((e) => e.canStart))
-    retryUntil = Date.now() + data.launcherMs;
   if (JSON.stringify(snapshot?.recent) !== JSON.stringify(data.recent))
     renderActivity(data.recent);
   renderComputer(data, waiting, snapshot);
@@ -215,13 +212,6 @@ function render(data: Snapshot) {
   setText("closing", data.trayAvailable
     ? `Minimize to keep sharing. Closing this window stops ${appName}.`
     : `System tray unavailable. Closing the window stops ${appName}.`);
-  el("engineStartup").hidden = data.engineStartup === undefined;
-  el("engineStartup").setAttribute(
-    "aria-pressed",
-    String(!!data.engineStartup),
-  );
-  setText("engineStartup", `Start saved engines when ${appName} opens / ` +
-    (data.engineStartup ? "On" : "Off"));
   el("startup").hidden = data.startup === undefined;
   el("startup").setAttribute("aria-pressed", String(!!data.startup));
   setText("startup", data.startup
@@ -344,12 +334,10 @@ async function act(
     function payload() {
       switch (op) {
         case "startup":
-        case "engineStartup":
           return { enabled: !snapshot?.[op] };
         case "rename": return {nickname: nickname.value.trim() || null};
         case "configure":
           return { profile: readProfile() };
-        case "launch":
         case "remove":
           return { engine };
         case "reset": return {confirm:"erase"};
@@ -374,7 +362,6 @@ async function act(
       snapshot = undefined;
       (el("servers") as HTMLDetailsElement).open = false;
     }
-    if (op === "launch") retryUntil = Date.now() + data.launcherMs;
     if (op === "quit") {
       stopped = true;
       clearTimeout(keyTimer);
@@ -421,8 +408,6 @@ async function act(
           ? "Could not save engine settings. Pause sharing and check your system credential store."
           : op === "startup"
             ? "Windows could not update the sign-in setting. Check your startup apps."
-            : op === "launch"
-              ? "Could not start this engine. Open it manually and scan again."
               : op === "start"
                 ? "Could not share. Scan again and check your selection."
                 : "Could not " +
@@ -446,7 +431,6 @@ for (const op of [
   "pair",
   "pairBrowser",
   "startup",
-  "engineStartup",
   "approve",
   "disableKey",
   "revoke",
@@ -492,6 +476,6 @@ document.addEventListener("visibilitychange", () => {
 });
 const timer = setInterval(() => {
   if (!document.hidden && !busy)
-    void act(Date.now() < retryUntil && !waiting ? "scan" : "status");
+    void act("status");
 }, 2000);
 void act("scan");

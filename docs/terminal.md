@@ -1,6 +1,6 @@
 # Cue over SSH
 
-Use the executable matching the **GPU computer**, even when connecting from another OS. The file contains the runtime. A graphical desktop, tray, inbound Cue port and separate Bun installation are unnecessary. The machine needs an already running supported inference server or a supported local launcher. Keep the engine listening on loopback. Use a private, unprivileged account and your usual secure SSH connection.
+Use the executable matching the **GPU computer**, even when connecting from another OS. The file contains the runtime. A graphical desktop, tray, inbound Cue port and separate Bun installation are unnecessary. The machine needs an already running supported inference server. Keep the engine listening on loopback. Use a private, unprivileged account and your usual secure SSH connection.
 
 ## Check isolation
 
@@ -25,7 +25,7 @@ The desktop ZIPs do not include the terminal app. The standard terminal build su
 
 ## Engine and resource controls
 
-Enter `help` for the command list and the compiled engine families. Pause before changing a profile. For a second compatible server enter `configure ollama@second 12500` with its actual port. Add the literal word `key` at the end to get a hidden credential prompt. Never type a secret as part of the command. Replacing a profile without `key` clears its previous credential. Use `remove ollama@second` to remove that profile. Changes remove affected models from the remembered selection. Use `launch ollama` or `launch lmstudio` only when a supported local installation is available.
+Enter `help` for the command list and the compiled engine families. Pause before changing a profile. For a second compatible server enter `configure ollama@second 12500` with its actual port. Add the literal word `key` at the end to get a hidden credential prompt. Never type a secret as part of the command. Replacing a profile without `key` clears its previous credential. Use `remove ollama@second` to remove that profile. Changes remove affected models from the remembered selection. Start the engine separately, then run `scan`.
 
 Enter `limits` to see the output token cap, deadline, simultaneous and queued requests, request and response sizes, and model count. For example, `limits limit=2048 queued=0` stages settings while paused. They take effect on the next `share` or `resume`. The stricter relay and local limits apply. Limits cannot guarantee immediate GPU reclamation by the engine.
 
@@ -33,7 +33,7 @@ Enter `limits` to see the output token cap, deadline, simultaneous and queued re
 
 - The default session keeps credentials in memory. It uses a temporary directory for the replay ledger and encrypted preferences. Revoke before quitting to remove the relay entry. After an unexpected exit, remove any stale computer from RoleCall.
 - Start with `--remember` to use the OS credential vault. This requires an unlocked supported credential service. Many minimal Linux servers lack one. Use the default temporary session there. No plaintext fallback is provided. The CLI uses separate vault entries from the desktop and an exclusive local lock for remembered sessions. Its settings directory is the hidden folder named after the brand identifier with a `-terminal` suffix under the account home.
-- Remembered sessions start **paused**. Inspect `status` and `scan`, then type `resume` or make a new selection. After saving a selection, `engine-startup on` permits starting supported remembered engines on the next scan after restart. It never enables sharing. Use `engine-startup off` to undo it.
+- Remembered sessions start **paused**. Inspect `status` and `scan`, then type `resume` or make a new selection.
 - For an intentionally persistent SSH session, run the executable inside your own private terminal multiplexer. For example, use `tmux new -s cue`, run Cue and detach with Ctrl+B followed by D. Reattach with `tmux attach -t cue`. Detaching leaves the process and sharing active. A hangup reaching Cue, EOF or a normal quit stops sharing. A dropped network link may take time to produce a hangup. Pause first if you want immediate disconnection.
 - Anyone controlling the same shell, account or multiplexer can interact with Cue. The alternate screen, hidden secret prompts and absence of command history reduce accidental disclosure. They cannot protect against screen capture, recording, a compromised host or a shared account. Type one command at a time. Input guards cannot reliably distinguish every unmarked paste from typing.
 

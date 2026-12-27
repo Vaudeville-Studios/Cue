@@ -56,17 +56,14 @@ const data = {
         : live
           ? "Online"
           : "Paused",
-  launcherMs,
   engines: ["ollama", "lmstudio"].map((name) => ({
     name,
     port: previewCatalog[name].port,
     state: page === 7 ? "offline" : "ready",
-    canStart: page === 7,
   })),
   models: page === 7 ? [] : models,
   shared: live ? [models[0]] : [],
   remembered: live || page === 5 ? [models[0]] : [],
-  engineStartup: live || page === 5 ? false : undefined,
   limit: 4096,
   limits: { ...defaults },
   relayLimits: live ? defaults : undefined,
@@ -139,7 +136,6 @@ window.fetch = async (_, options) => {
         shared: a.models,
         remembered: a.models,
         relayLimits: defaults,
-        engineStartup: false,
       });
       break;
     case "configure":
@@ -152,17 +148,10 @@ window.fetch = async (_, options) => {
           name,
           port: a.profile.port,
           state: "offline",
-          canStart: false,
         });
       break;
     }
-    case "launch":
-      data.engines.find((e) => e.name === a.engine).state = "ready";
-      data.engines.find((e) => e.name === a.engine).canStart = false;
-      data.models = models.filter((x) => x.startsWith(a.engine + "/"));
-      break;
     case "startup":
-    case "engineStartup":
       data[a.op] = a.enabled;
       break;
     case "disableKey":

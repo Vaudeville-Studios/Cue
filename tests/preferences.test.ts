@@ -1,4 +1,5 @@
-﻿import { test, expect } from "bun:test";
+import { CompactEncrypt } from "jose";
+import { test, expect } from "bun:test";
 import {
   mkdtempSync,
   readFileSync,
@@ -27,15 +28,20 @@ test("stale and interrupted preference saves cannot restore older permissions", 
       },
     });
     const choice = { models: ["ollama/sample"], limits: defaults, limit: 1024 };
-    await store.write(choice, true);
+    await store.write(choice);
     const file = join(dir, readdirSync(dir)[0]),
       old = readFileSync(file);
-    await store.write(choice, false);
-    expect((await store.read())?.engineStartup).toBe(false);
+    const legacy = await new CompactEncrypt(Buffer.from(JSON.stringify({...choice,version:1,engineStartup:true})))
+      .setProtectedHeader({alg:"dir",enc:"A256GCM"})
+      .encrypt(Buffer.from(pair.preferenceKey!,"hex"));
+    writeFileSync(file,legacy);
+    expect(await store.read()).toEqual({...choice,version:1});
+    await store.write(choice);
+    expect(await store.read()).toEqual({...choice,version:1});
     writeFileSync(file, old);
     expect(await store.read()).toBeUndefined();
     locked = true;
-    await expect(store.write(choice, true)).rejects.toThrow("locked");
+    await expect(store.write(choice)).rejects.toThrow("locked");
     expect(await store.read()).toBeUndefined();
   } finally {
     rmSync(dir, { recursive: true, force: true });
