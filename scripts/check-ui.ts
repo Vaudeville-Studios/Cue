@@ -56,7 +56,7 @@ function launch() {
     {
       preferencesDir,
       pairingPage: "https://example.org/cue",
-      windowAction: (name) => chromeActions.push(name),
+      windowAction: renderer === chromium ? (name) => chromeActions.push(name) : undefined,
       startup: {
         read: () => login,
         set: (v) => {
@@ -93,16 +93,23 @@ try {
   assert.ok(await page.locator("#update").isDisabled());
   assert.equal(await page.innerText("#computer"), "");
   assert.equal(await page.innerText("#relay"), "https://example.org/cue");
-  for (const selector of ["#minimize", "#maximize"])
-    await Promise.all([
-      page.waitForResponse(
-        (r) => r.status() === 204 && !!r.request().headers()["x-window"],
-      ),
-      page.click(selector),
-    ]);
-  assert.deepEqual(chromeActions, ["minimize", "maximize"]);
-  for (const [target, region] of [["header", "drag"], ["#maximize", "no-drag"]])
-    assert.equal(await page.evaluate('getComputedStyle(document.querySelector("' + target + '")).getPropertyValue("-webkit-app-region")'), region);
+  if (renderer === chromium) {
+    for (const selector of ["#minimize", "#maximize"])
+      await Promise.all([
+        page.waitForResponse(
+          (r) => r.status() === 204 && !!r.request().headers()["x-window"],
+        ),
+        page.click(selector),
+      ]);
+    assert.deepEqual(chromeActions, ["minimize", "maximize"]);
+    for (const [target, region] of [["header", "drag"], ["#maximize", "no-drag"]])
+      assert.equal(await page.evaluate('getComputedStyle(document.querySelector("' + target + '")).getPropertyValue("-webkit-app-region")'), region);
+  } else {
+    // WebKit hosts use the OS title bar instead of WebView2 drag regions.
+    for (const selector of ["#minimize", "#maximize"])
+      assert.equal(await page.locator(selector).isVisible(), false);
+    assert.deepEqual(chromeActions, []);
+  }
   assert.equal(
     await page.evaluate(
       "document.fonts.ready.then(()=>[...document.fonts].filter(f=>f.status==='loaded').length)",
@@ -305,6 +312,8 @@ try {
   });
   await page.locator("#recent .engine-detail").filter({hasText:"HTTP 404"}).waitFor({timeout:5000});
   await page.unroute(activityUrl);
+  for (const name of ["Edit Ollama", "Delete Ollama"])
+    assert(await page.getByRole("button", { name, exact: true }).isDisabled());
   const mode = page.locator(".model-row").filter({has:page.locator("input:checked")});
   await mode.getByRole("button",{name:"Text"}).click();
   assert(await choice.isChecked());

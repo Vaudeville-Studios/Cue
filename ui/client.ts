@@ -317,8 +317,8 @@ async function act(
   }
   busy = true;
   if (op==="start") { applying=true; shareError=""; validate(); }
-  const controls = document.querySelectorAll<HTMLButtonElement | HTMLSelectElement>(
-    "#serverChoices, button:not(#caption button):not(#pause):not(#cancel):not(dialog button)",
+  const controls = op === "status" ? [] : document.querySelectorAll<HTMLButtonElement | HTMLSelectElement>(
+    "#serverChoices:enabled, button:enabled:not(#caption button):not(#pause):not(#cancel):not(dialog button)",
   );
   if (op !== "status") {
     el("err").textContent = "";
