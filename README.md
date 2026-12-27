@@ -2,7 +2,7 @@
 
 Use a model on your computer to write replies in [RoleCall](https://rolecallstudios.com). You can play on your phone while your computer runs the model. You choose what to share and when to pause.
 
-Created by **ChiBee at Vaudeville Studios**.
+Created by **[ChiBee](https://github.com/Coneja-Chibi)** at **Vaudeville Studios**.
 
 ## Install Cue
 
@@ -26,11 +26,13 @@ You'll need access to this private repository, [Git](https://git-scm.com/downloa
 git clone https://github.com/Vaudeville-Studios/Cue.git
 cd Cue
 bun install --frozen-lockfile
-bunx playwright install chromium --only-shell
-bun run dev
+bun run setup
+cue
 ```
 
-To open it again, run `bun run dev` from the Cue folder. To create a local package instead, run `bun run package` and look in `artifacts`. Packaging alone doesn't enable pairing.
+After setup, type **`cue`** from any folder to open the desktop app. Keep the checkout in place. Setup adds a launcher to your Bun bin folder and prints its location. If your terminal can't find it, add that folder to your PATH and reopen the terminal. To remove the shortcut, delete only the printed launcher file.
+
+After pulling changes, run `bun run setup` again from the Cue folder. To create a local package instead, run `bun run package` and look in `artifacts`. Packaging alone doesn't enable pairing.
 
 ## Get your first reply
 
