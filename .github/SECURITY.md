@@ -2,6 +2,14 @@
 
 [Report a security issue privately](https://github.com/Vaudeville-Studios/Cue/security/advisories/new). Include the version, operating system and steps using made-up data. Leave out pairing links, codes, keys, identifiers and chat text.
 
+## What the Security Update changes
+
+Starting with **0.1.3-preview**, Cue separates the code that handles incoming data from the process that has permission to act on your computer. An engine can return text. It cannot instruct Cue to launch a program. Start the model server separately, including after an upgrade from a version that remembered an automatic launch preference.
+
+The native host is part of the trusted computing base. It still runs as the signed-in OS user. The sandbox covers specific workers. Your model server runs independently under its own permissions.
+
+For implementation details, jump to [worker policies](#device-worker), [security operations](#security-operations-for-maintainers) or the [wire protocol](../docs/PROTOCOL.md).
+
 ## How a reply reaches your computer
 
 In RoleCall's private mode, your computer opens an outbound connection to the relay. You don't need to open a port on your router. The relay sends requests back over that connection. Cue talks to your model on the same computer.
@@ -129,3 +137,28 @@ A claim is ephemeral. Only the authenticated management service can confirm the 
 New pairing, desktop management, platform calls, generation and recovery have separate in-memory admission budgets before body decoding. New pairing allows a burst of five requests per source and refills six per minute. Across the relay the burst is at most twelve and refill at most ninety per minute. At most three offers may be outstanding per source. Shared networks can share a limit. Pending requests and ingress buckets expire in memory. Neither stores source addresses in the device database. Railway deployments use the public edge X-Real-IP header for fairness only. Direct instances use the socket address. Never use this value for authorization. Rate limits reset on restart and apply per process. Verified traffic also has persistent quotas. Revocation and operator controls have separate capacity from ordinary traffic.
 
 These limits bound application work. Upstream bandwidth, connection slots and the provider edge can still saturate. Monitor Railway HTTP status counts, CPU and memory. During sustained overload pause new pairing with the operator controls while keeping revocation available. Preserve the deployed private network and volume settings. Never send production traffic to test limits.
+
+## Security operations for maintainers
+
+### Follow an authorization decision
+
+| Boundary | What to check in review | Source |
+| --- | --- | --- |
+| Browser to native host | The local control credential stays on the computer. Keep native RPC disabled and the control origin fixed. | [Window policy](../src/desktop/window-policy.ts), [HTTP controls](../src/desktop/desktop.ts) |
+| Device management | Only the documented operations can leave the host. Timeout, malformed reply and confirmed revocation are distinct outcomes. A timed-out caller cannot consume the next receipt. | [Transport](../src/desktop/management.ts), [receipt schemas](../src/desktop/device-reply.ts), [rotation](../src/desktop/renew.ts) |
+| Sharing session | Bind the worker before opening the socket. The worker and host evaluate the same grant independently. Keep signature and durable replay checks in the host. | [Connection](../src/desktop/connection.ts), [session policy](../src/desktop/session-policy.ts), [job authorization](../src/desktop/job-authorization.ts) |
+| Engine call | The host selects the loopback port and attaches credentials. Workers only receive the inputs needed for their task. Keep the model server outside Cue's process tree. | [Engine transport](../src/desktop/engine.ts), [worker messages](../src/desktop/engine-data.ts) |
+| Worker startup | Verify the packaged helper digest before launch. Wait for the restricted process to acknowledge readiness before sending private data. | [Parent](../src/desktop/decoder-process.ts), [worker](../src/desktop/decoder-worker.ts), [OS checks](../src/desktop/decoder-policy.ts) |
+
+### Triage a failure
+
+1. **Stop work first.** Pause or quit locally. If device access is in doubt, revoke the computer from RoleCall. An offline device and a confirmed revocation mean different things. Retry an unconfirmed removal when the service is reachable.
+2. **Record the minimum.** Keep the build tag, OS and CPU, engine type, completion mode, approximate UTC time, affected step and sanitized error category. Never ask for the vault, a raw request, authorization headers, pairing screenshots, private model names or a user's conversation.
+3. **Identify the boundary.** A worker startup failure calls for checking the installed files and [OS dependencies](../docs/NATIVE.md). A temporary binding failure should leave sharing offline while Cue retries verification. A confirmed revocation should clear the pairing and preserve engine profiles. An interrupted rotation can leave two candidate credentials. Check both through the normal recovery flow.
+4. **Reproduce privately.** Use a disposable OS profile, synthetic engine and test account. Report suspected security defects through [private reporting](https://github.com/Vaudeville-Studios/Cue/security/advisories/new). If relay state is suspect, follow [relay recovery](#recovering-a-relay-from-backup) before restoring traffic.
+
+### Evidence for a release
+
+Run the [native checks](../docs/NATIVE.md) on Windows x64, both macOS architectures and both Linux architectures. The [denial probes](../tests/worker-isolation.test.ts) exercise a fixture under the worker policy. They check access to selected private files, writes, process creation and a network connection. The [package check](../scripts/check-package.ts) separately unpacks the desktop bundle, checks the helper against the build and exercises device, relay and generation messages. The terminal has its own `--check-isolation` smoke test.
+
+Review the tag, workflow run, artifact provenance and final download hashes together. A checksum verifies the bytes against the published list. The build attestation identifies the workflow that produced an artifact. Repackaging changes the digest, so verify the original artifact before wrapping it for download. Record the distinction between automated results and installation, tray, upgrade and real-engine tests in [release readiness](../docs/PREFLIGHT.md).
