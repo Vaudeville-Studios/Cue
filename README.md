@@ -24,6 +24,8 @@ These builds are unsigned and may replace an existing installation. Use a test a
 | Linux, Intel or AMD | [Linux x64](https://github.com/Vaudeville-Studios/Cue/releases/download/v0.1.3-preview/com.rolecallstudios.cue-desktop-linux-x64-v0.1.3.zip) | Extract the `.tar.gz` file and follow **README.txt**. |
 | Linux, ARM processor | [Linux ARM64](https://github.com/Vaudeville-Studios/Cue/releases/download/v0.1.3-preview/com.rolecallstudios.cue-desktop-linux-arm64-v0.1.3.zip) | Extract the `.tar.gz` file and follow **README.txt**. |
 
+Running Cue over SSH? [Download the terminal edition](docs/terminal.md) for the computer that runs your model.
+
 On a Mac, **About This Mac** shows your chip or processor. Cue requires macOS 14 or later. Linux users can check the [desktop requirements](docs/NATIVE.md).
 
 <details>

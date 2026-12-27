@@ -2,6 +2,8 @@
 
 Use the executable matching the **GPU computer**, even when connecting from another OS. The file contains the runtime. A graphical desktop, tray, inbound Cue port and separate Bun installation are unnecessary. The machine needs an already running supported inference server. Keep the engine listening on loopback. Use a private, unprivileged account and your usual secure SSH connection.
 
+Download the **Terminal** ZIP for the engine computer from [The Security Update](https://github.com/Vaudeville-Studios/Cue/releases/tag/v0.1.3-preview). Verify the ZIP against SHA256SUMS and extract it before use. On macOS or Linux, if the executable bit is missing, set it with `chmod u+x` on the extracted file.
+
 ## Check isolation
 
 Run the executable with `--check-isolation` to start the bundled worker and parse a synthetic reply without pairing, starting an engine or opening your saved session. Linux requires libseccomp2. The terminal extracts its helper into a private temporary directory and removes it on normal exit. If your temporary filesystem disallows execution, set `TMPDIR` to a private directory on an executable filesystem for this command and your session. Leave the system mount policy in place.
@@ -21,7 +23,7 @@ chmod u+x ./Cue-linux-x64
 4. Enter `scan`. Copy the full engine/model names you want into one `share` command. For example, if the list includes `ollama/story`, enter `share ollama/story`. Every share replaces the current selection. Check `status` for Online before choosing the model in RoleCall.
 5. Use `activity` to check outcomes. Use `cancel` to interrupt jobs, `pause` to stop sharing, and `revoke confirm` to disconnect this pairing. Type `quit` or press Ctrl+C to stop Cue. A stopped process cannot serve requests.
 
-The desktop ZIPs do not include the terminal app. The standard terminal build supports RoleCall pairing with an eligible account. You can list local models before pairing.
+The desktop ZIPs do not include the terminal app. The standard terminal build supports pairing with your RoleCall account. You can list local models before pairing.
 
 ## Engine and resource controls
 
@@ -43,4 +45,4 @@ Run `bun run package:cli` with the same reviewed public trust inputs as the desk
 
 The terminal uses the same private sharing protocol, model controls, queue and cancellation as the desktop. Windows sign-in, the tray and browser launch are desktop features. Use manual pairing on another screen. Private mode disables generic app keys. There is no background daemon or remote command API.
 
-Windows x64 was exercised in a private terminal with the scripted engine. The other four targets were cross-compiled only. The local automated pairing run used a disposable relay, synthetic account and temporary vault. Native system vault persistence, live hosted generation and physical GPU behavior need separate checks.
+Windows x64 was exercised in a private terminal with the scripted engine. See the [release record](PREFLIGHT.md) for native build and worker checks on each target. The local automated pairing run used a disposable relay, synthetic account and temporary vault. Native system vault persistence, live hosted generation and physical GPU behavior need separate checks.
