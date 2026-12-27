@@ -1,6 +1,6 @@
 import { maxPacket } from "./decoder-wire";
 import { EngineFailure } from "./engine-issue";
-import { management } from "./management";
+import { management, relaySocket } from "./management";
 import { stillBound } from "./renew";
 import { openJob } from "./sealed";
 import { fifo } from "./fifo";
@@ -9,7 +9,7 @@ import type { Snapshot } from "./controls";
 import { localDefaults } from "./desktop-policy";
 import { defaults, effective, KiB, type Budget } from "../shared/limits";
 import { z } from "zod";
-import { desktopVersion, type saved, type Event } from "../shared/protocol";
+import { type saved, type Event } from "../shared/protocol";
 import { adapters } from "./engine";
 export type Pair = z.infer<typeof saved>;
 export function connect(
@@ -68,15 +68,7 @@ export function connect(
   function open() {
     if (stopped) return;
     status("Connecting");
-    const ws = (socket = new WebSocket(
-      url.replace(/^http/, "ws") + "/connect",
-      {
-        headers: {
-          "X-Cue-Version": desktopVersion,
-          Authorization: "Bearer " + pair.token,
-        },
-      },
-    ));
+    const ws = (socket = relaySocket(url,pair.token));
     let session = "",
       limits = local;
     const seen = new Set<string>();

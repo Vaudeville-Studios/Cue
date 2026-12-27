@@ -1,3 +1,4 @@
+import { workerDigest } from "../src/desktop/worker-integrity";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -21,7 +22,10 @@ try {
     throw Error("Cannot unpack desktop");
   const root = process.platform === "darwin" ? "Cue.app/Contents" : "Cue";
   await checkWorker(
-    isolatedDecoder(join(dir, root, "Resources/app", workerName)),
+    isolatedDecoder(
+      join(dir, root, "Resources/app", workerName),
+      await workerDigest(join("dist", workerName)),
+    ),
   );
 } finally {
   rmSync(dir, { recursive: true, force: true, maxRetries: 4 });

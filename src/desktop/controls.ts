@@ -117,6 +117,7 @@ export type DesktopOptions = {
   windowAction?: (name: "minimize" | "maximize") => void;
   onClose?: () => void;
   trayAvailable?: boolean | (() => boolean);
+  updateDirectory?:string;
   preferencesDir?: string;
   openPairing?: (code: string) => boolean;
 };

@@ -40,7 +40,8 @@ const engine = adapters(
     },
   ),
 );
-const preferencesDir = mkdtempSync(join(tmpdir(), "cue-ui-"));
+const dataRoot = mkdtempSync(join(tmpdir(), "cue-ui-"));
+const preferencesDir = join(dataRoot,"choices");
 let value: string | null = null,
   openedCode = "";
 let savedProfiles:string|null = null;
@@ -478,6 +479,6 @@ try {
 } finally {
   app.close();
   g.stop();
-  rmSync(preferencesDir, { recursive: true, force: true });
+  rmSync(dataRoot, { recursive: true, force: true });
   await browser.close();
 }

@@ -1,5 +1,6 @@
 import { setTimeout as delay } from "node:timers/promises";
-﻿import { Database } from "bun:sqlite";
+import {databasePath} from "./host-files";
+import { Database } from "bun:sqlite";
 import { authority } from "../shared/authority";
 import { chat, hash, type Chat, type Proof } from "../shared/protocol";
 import type { Pair } from "./connection";
@@ -19,7 +20,7 @@ export function jobAuthorization(
   generation: string,
   lifetime: number,
 ) {
-  const db = new Database(path);
+  const db = new Database(databasePath(path));
   const authenticate = authority(db, { origin, generation }, lifetime);
   return {
     close: () => db.close(),

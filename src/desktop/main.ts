@@ -1,3 +1,5 @@
+declare const WINDOWS_MENU: string;
+import { UnsafeStorage } from "./host-files";
 import { controlWindow } from "./window-policy";
 import { workerName } from "./worker-name";
 import { isolatedDecoder } from "./decoder-process";
@@ -42,6 +44,9 @@ async function launch() {
   });
   const pairingPage = PAIRING_ORIGIN && PAIRING_ORIGIN + "/cue";
   const windows = process.platform === "win32";
+  const menu = windows
+    ? URL.createObjectURL(new Blob([WINDOWS_MENU], { type: "text/javascript" }))
+    : undefined;
   let frame: BrowserWindow | undefined;
   let shutdown: (() => void) | undefined;
   const app = await desktop(RELAY_ORIGIN, store.pair, engines, {
@@ -50,6 +55,7 @@ async function launch() {
     generationKey: GENERATION_PUBLIC,
     port: brand.port,
     startup: BuildConfig.getSync().isPackaged ? installedStartup() : undefined,
+    updateDirectory: join(paths.userData, "updates"),
     preferencesDir: join(paths.userData, "choices"),
     windowAction: windows
       ? (name) => {
@@ -65,6 +71,7 @@ async function launch() {
       : undefined,
     onClose: () => {
       try {
+        if (menu) URL.revokeObjectURL(menu);
         shutdown?.();
       } finally {
         void Promise.race([workers.shutdown(), Bun.sleep(2000)]).finally(() =>
@@ -88,18 +95,19 @@ async function launch() {
       return window;
     },
     app,
-    windows
-      ? () => new Worker(join(RESOURCES_FOLDER, "app", "windows-menu.js"))
-      : undefined,
+    menu ? () => new Worker(menu) : undefined,
   );
 }
 try {
   await launch();
-} catch {
+} catch (error) {
   await showMessageBox({
     type: "error",
     title: `${brand.name} could not start`,
-    message: `Check whether ${brand.name} is already in your tray and whether your credential store is unlocked. Check limits.json in ${brand.name} application data if you edited it.`,
+    message:
+      error instanceof UnsafeStorage
+        ? error.message
+        : `Check whether ${brand.name} is already in your tray and whether your credential store is unlocked. Check limits.json in ${brand.name} application data if you edited it.`,
   });
   quit(1);
 }

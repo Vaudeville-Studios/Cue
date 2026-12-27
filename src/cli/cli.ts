@@ -1,3 +1,4 @@
+import { databasePath, UnsafeStorage } from "../desktop/host-files";
 import { checkWorker } from "../desktop/check-worker";
 import embeddedWorker from "../../dist/terminal.cue-worker" with { type: "file" };
 import { isolatedDecoder } from "../desktop/decoder-process";
@@ -124,7 +125,7 @@ async function session(
           (stat.uid !== process.getuid?.() || (stat.mode & 0o077) !== 0))
       )
         throw Error();
-      lock = new Database(join(dir, "session.sqlite"));
+      lock = new Database(databasePath(join(dir, "session.sqlite")));
       lock.exec("BEGIN EXCLUSIVE");
     }
     const policy = readDesktopPolicy(dir);
@@ -138,6 +139,7 @@ async function session(
       inventoryPin: INVENTORY_PUBLIC || undefined,
       generationKey: GENERATION_PUBLIC || undefined,
       policy,
+      updateDirectory: join(homedir(), "." + brand.identifier + "-updates"),
       preferencesDir: join(dir, "choices"),
     });
     const input = terminalInput(
@@ -199,9 +201,11 @@ async function session(
 }
 try {
   await run();
-} catch {
+} catch (error) {
   console.error(
-    "Could not continue. Check --help, the terminal, your private settings folder and system vault. Only one remembered session can run.",
+    error instanceof UnsafeStorage
+      ? error.message
+      : "Could not continue. Check --help, the terminal, your private settings folder and system vault. Only one remembered session can run.",
   );
   process.exitCode = 1;
 }

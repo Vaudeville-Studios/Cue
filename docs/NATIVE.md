@@ -34,7 +34,7 @@ Use a disposable OS account and synthetic engine. Confirm icons, first launch, o
 
 ### Tray checks
 
-On Windows the tray icon opens a native popup in a separate worker. Confirm the build includes `Resources/app/windows-menu.js`. Use the actual tray menu for these checks. Calling the application handlers directly skips native selection.
+On Windows the tray icon opens a native popup in a separate worker. The menu script is embedded in the desktop bundle. Confirm the popup works without a separate `windows-menu.js` file. Use the actual tray menu for these checks. Calling the application handlers directly skips native selection.
 
 1. Dismiss the menu. Sharing and visibility should stay unchanged.
 2. Hide and reopen the same window. Leave the menu open during a synthetic generation and confirm the reply continues.

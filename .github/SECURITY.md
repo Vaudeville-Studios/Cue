@@ -49,6 +49,14 @@ The desktop requests a sandboxed Electrobun window with native RPC disabled and 
 
 The desktop build listens for local controls on 127.0.0.1:37641. Fork identifiers use an ephemeral loopback port. POST requires the expected host and a random per-launch capability delivered by URL fragment and held in webview session storage. The origin must match. When WebView2 omits Origin, Cue requires same-origin fetch metadata and the exact local page URL as the referer. Local malware or tools with access to webview storage could obtain this capability. Closing to the tray keeps the service live until pause, revocation or quit. No webview heartbeat is required. An interrupted approval can leave a provisional credential. It permits revocation and cannot start sharing or issue app keys through Cue. The remote socket exposes no control routes. Local engines are trusted. A process on their ports could see prompts. Check cloud execution and disable it in the engine if required.
 
+### Native host restrictions
+
+Desktop and terminal builds pin the relay origin for management and WebSocket sessions. Device HTTP calls use a direct connection and reject redirects. User-requested update downloads use GitHub and its release asset host. The pairing button opens the configured pairing page in the system browser.
+
+Cue checks the immediate data folder and rejects linked files and redirected choices folders. Unix settings must be owned by the current user and deny group and public writes. This applies to limits, choices, the session lock and replay database including SQLite sidecars. Cue checks the packaged worker's SHA-256 digest before each launch. Windows menu code lives in the main bundle.
+
+These application checks cannot prevent a local process from racing a path check, changing the main bundle or exercising the host's own OS permissions. They do not audit Windows ACLs. The worker policies below are enforced by the OS.
+
 ### Relay worker
 
 For each sharing connection Cue starts a separate restricted helper. It checks incoming WebSocket messages against the relay command schema before the host processes them. The host requires the same compact JSON bytes back, validates the schema again and independently checks session, identity, authorization, selected models and limits. The queue admits at most 64 waiting frames and caps total pending input at the smaller of the connection budget and 32 MiB minus the newline delimiter. A worker failure stops work. Cue never switches to an unrestricted parser.

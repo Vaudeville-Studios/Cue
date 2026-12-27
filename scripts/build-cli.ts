@@ -1,3 +1,4 @@
+import { workerDigest } from "../src/desktop/worker-integrity";
 import { workerFiles } from "../src/desktop/worker-name";
 import { join } from "node:path";
 import { compileWorker, nativeTarget } from "./build-worker";
@@ -39,10 +40,10 @@ const result = Bun.spawnSync(
     "--no-compile-autoload-bunfig",
     "--outfile",
     filename,
-    ...Object.entries(trust()).flatMap(([key, value]) => [
-      "--define",
-      key + "=" + value,
-    ]),
+    ...Object.entries({
+      ...trust(),
+      WORKER_SHA256: JSON.stringify(await workerDigest(join(folder, paths[0]))),
+    }).flatMap(([key, value]) => ["--define", key + "=" + value]),
   ],
   { stdout: "inherit", stderr: "inherit" },
 );

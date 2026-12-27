@@ -2,7 +2,7 @@
 
 The button and terminal command use the same local operation. The relay has no update command. An unconfigured build cannot download updates. A configured build asks GitHub for the latest signed manifest for its edition, platform and architecture. GitHub sees the network request. No pairing details or chat contents accompany it.
 
-Only a newer stable version is downloaded. Cue checks the archive against the SHA-256 digest in the Ed25519 signed manifest before renaming it in a unique folder under the home Downloads directory. It never extracts, runs or installs the archive. Adjust updateMiB (512), updateMs (180000) and controlKiB (32 for the manifest and shared control messages) in limits.json. Quitting interrupts downloads. A forced exit may leave a partial file.
+Only a newer stable version is downloaded. Cue checks the archive against the SHA-256 digest in the Ed25519 signed manifest before renaming it in a unique folder under `updates` in Cue’s application data folder on desktop or `~/.com.rolecallstudios.cue-updates` in the terminal. It never extracts, runs or installs the archive. Adjust updateMiB (512), updateMs (180000) and controlKiB (32 for the manifest and shared control messages) in limits.json. Quitting interrupts downloads. A forced exit may leave a partial file.
 
 ## Preparing a release
 

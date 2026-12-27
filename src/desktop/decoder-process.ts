@@ -1,3 +1,4 @@
+import { workerDigest } from "./worker-integrity";
 import { command } from "../shared/protocol";
 import { candidates, operation, prompt, turns } from "./engine-data";
 import { z } from "zod";
@@ -6,12 +7,26 @@ import { dirname } from "node:path";
 import { reply, type StartDecoder } from "./decoder";
 import { maxPacket, packets } from "./decoder-wire";
 
-export function isolatedDecoder(script: string) {
+declare const WORKER_SHA256: string;
+export function isolatedDecoder(script: string, testDigest?: string) {
+  const expected =
+    typeof WORKER_SHA256 === "undefined" ? testDigest : WORKER_SHA256;
   const active = new Map<() => void, Promise<void>>();
-  let stopped = false;
+  const shutdown = new AbortController();
   async function open(mode: "relay" | "chat" | "text", signal: AbortSignal) {
-    if (stopped) throw Error("Worker service closed");
+    shutdown.signal.throwIfAborted();
     signal.throwIfAborted();
+    if (expected !== undefined) {
+      if (
+        (await workerDigest(
+          script,
+          AbortSignal.any([signal, shutdown.signal]),
+        )) !== expected
+      )
+        throw Error("Worker integrity check failed");
+      shutdown.signal.throwIfAborted();
+      signal.throwIfAborted();
+    }
     const profile = workerProfile();
     const spawn = () =>
       Bun.spawn({
@@ -148,7 +163,7 @@ export function isolatedDecoder(script: string) {
       };
     },
     async shutdown() {
-      stopped = true;
+      shutdown.abort();
       for (const close of active.keys()) close();
       await Promise.allSettled(active.values());
     },

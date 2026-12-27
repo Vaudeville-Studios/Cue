@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
-import { mkdir, mkdtemp, open, rename, rm, rmdir } from "node:fs/promises";
-import { homedir } from "node:os";
+import { mkdtemp, open, rename, rm, rmdir } from "node:fs/promises";
+import { dataDirectory } from "./host-files";
+import {releaseFile} from "./management";
 import { join } from "node:path";
 import { compactVerify, importSPKI } from "jose";
 import { z } from "zod";
@@ -27,22 +28,24 @@ export async function download(
   name: string,
   policy: typeof localDefaults,
   stop: AbortSignal,
-  directory = join(homedir(), "Downloads"),
-  get: typeof fetch = fetch,
+  directory:string,
+  get: typeof releaseFile = releaseFile,
 ) {
   const signal = AbortSignal.any([stop, AbortSignal.timeout(policy.updateMs)]);
   const base = "https://github.com/" + trusted.repo + "/releases/";
   async function read(path: string, limit: number, consume: (bytes: Uint8Array) => Promise<void>) {
-    const options = { signal, redirect: "manual" as const, credentials: "omit" as const };
+    const options = { signal };
     let response = await get(base + path, options);
     // GitHub resolves latest to a tag, then redirects to a signed asset URL.
     for (let hop = 0; hop < 2 && [302, 307].includes(response.status); hop++) {
       await response.body?.cancel();
-      const next = new URL(response.headers.get("location") ?? "", response.url || base);
+      const location=response.headers.get("location");
+      if(!location)throw Error();
+      const next = new URL(location, response.url || base);
       if (next.username || next.password ||
         !(next.origin === "https://release-assets.githubusercontent.com" ||
           (hop === 0 && next.href.startsWith(base + "download/")))) throw Error();
-      response = await get(next, options);
+      response = await get(next.href, options);
     }
     if (response.status !== 200 || !response.body) {
       await response.body?.cancel();
@@ -61,7 +64,7 @@ export async function download(
   if (info.repo !== trusted.repo || info.artifact !== name) throw Error();
   if (Bun.semver.order(info.version, version) <= 0) return "No newer verified release found.";
   const file = name + "-v" + info.version + ".zip";
-  await mkdir(directory, { recursive: true });
+  dataDirectory(directory,true);
   const folder = await mkdtemp(join(directory, brand.identifier + "-"));
   const partial = join(folder, ".part");
   const final = join(folder, file);

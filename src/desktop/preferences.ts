@@ -1,13 +1,8 @@
 // Preferences are local hints for one pairing. They never authorize inference.
-import {
-  mkdirSync,
-  readFileSync,
-  renameSync,
-  rmSync,
-  lstatSync,
-  writeFileSync,
-} from "node:fs";
-import { join } from "node:path";
+import { renameSync, rmSync, writeFileSync } from "node:fs";
+import { checkDataFile, dataDirectory, readData } from "./host-files";
+import { existsSync } from "node:fs";
+import { join, dirname } from "node:path";
 import { z } from "zod";
 import { CompactEncrypt, compactDecrypt } from "jose";
 import type { Vault } from "./profiles";
@@ -16,10 +11,12 @@ import { KiB } from "../shared/limits";
 import { localDefaults } from "./desktop-policy";
 import { selection } from "./controls";
 
-const stored = selection.extend({
-  version: z.literal(1),
-  engineStartup: z.boolean().optional(),
-}).transform(({engineStartup: _legacy, ...choice}) => choice);
+const stored = selection
+  .extend({
+    version: z.literal(1),
+    engineStartup: z.boolean().optional(),
+  })
+  .transform(({ engineStartup: _legacy, ...choice }) => choice);
 export function preferences(
   directory: string,
   pair: z.infer<typeof saved>,
@@ -34,10 +31,9 @@ export function preferences(
     async read() {
       try {
         if (!pair.preferenceKey) return;
-        const file = lstatSync(path);
-        if (!file.isFile() || file.size > controlKiB * KiB) return;
+        dataDirectory(dirname(directory));
         const opened = await compactDecrypt(
-          readFileSync(path, "utf8"),
+          readData(path, controlKiB * KiB),
           Buffer.from(pair.preferenceKey, "hex"),
           {
             keyManagementAlgorithms: ["dir"],
@@ -53,11 +49,11 @@ export function preferences(
     },
     async write(choice: z.infer<typeof selection>) {
       const tmp = path + "." + secret() + ".tmp";
-      mkdirSync(directory, { recursive: true, mode: 0o700 });
+      dataDirectory(dirname(directory));
+      dataDirectory(directory, true);
+      checkDataFile(path);
       try {
-        const raw = JSON.stringify(
-          stored.parse({ ...choice, version: 1 }),
-        );
+        const raw = JSON.stringify(stored.parse({ ...choice, version: 1 }));
         const preferenceKey = secret();
         const data = await new CompactEncrypt(Buffer.from(raw))
           .setProtectedHeader({ alg: "dir", enc: "A256GCM" })
@@ -79,7 +75,11 @@ export function preferences(
         );
         delete pair.preferenceKey;
       }
-      rmSync(path, { force: true });
+      if (existsSync(directory)) {
+        dataDirectory(dirname(directory));
+        dataDirectory(directory);
+        if (checkDataFile(path)) rmSync(path);
+      }
     },
   };
 }

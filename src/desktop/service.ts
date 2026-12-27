@@ -31,6 +31,7 @@ export async function cueService(
     onClose,
     trayAvailable = false,
     preferencesDir,
+    updateDirectory,
     openPairing,
     startup,
   }: DesktopOptions = {},
@@ -206,10 +207,10 @@ export async function cueService(
     }
     switch (a.op) {
       case "update":
-        if (!source || downloading) break;
+        if (!source || !updateDirectory || downloading) break;
         downloading = true;
         updateStatus = "Checking GitHub for a verified update...";
-        void download(source, artifact(terminal ? "terminal" : "desktop"), policy, stop.signal)
+        void download(source, artifact(terminal ? "terminal" : "desktop"), policy, stop.signal,updateDirectory)
           .then(result => { updateStatus = result; })
           .catch(() => { updateStatus = "Update failed. Check your connection, download limits and release signature."; })
           .finally(() => { downloading = false; });

@@ -11,9 +11,6 @@ export default {
     bun: { entrypoint: "dist/main.js" },
     copy: {
       ["dist/" + workerAsset]: workerAsset,
-      ...(process.platform === "win32"
-        ? { "dist/windows-menu.js": "windows-menu.js" }
-        : {}),
       "dist/cue.png": "views/cue.png",
       LICENSE: "LICENSE",
       "branding/fonts/LICENSE.txt": "font-license.txt",

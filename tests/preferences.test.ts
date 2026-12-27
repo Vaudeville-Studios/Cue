@@ -13,7 +13,8 @@ import { preferences } from "../src/desktop/preferences";
 import { saved, secret } from "../src/shared/protocol";
 import { defaults } from "../src/shared/limits";
 test("stale and interrupted preference saves cannot restore older permissions", async () => {
-  const dir = mkdtempSync(join(tmpdir(), "cue-settings-"));
+  const root = mkdtempSync(join(tmpdir(), "cue-settings-"));
+  const dir = join(root,"choices");
   try {
     const pair = saved.parse({
       account: "user",
@@ -44,6 +45,6 @@ test("stale and interrupted preference saves cannot restore older permissions", 
     await expect(store.write(choice)).rejects.toThrow("locked");
     expect(await store.read()).toBeUndefined();
   } finally {
-    rmSync(dir, { recursive: true, force: true });
+    rmSync(root, { recursive: true, force: true });
   }
 });
