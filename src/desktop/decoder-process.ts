@@ -19,7 +19,7 @@ export function isolatedDecoder(script: string): StartDecoder {
                 SystemRoot: process.env.SystemRoot,
                 LOCALAPPDATA: process.env.LOCALAPPDATA,
               }
-            : { BUN_JSC_useJIT: "0" },
+            : {},
         stdin: "pipe",
         stdout: "pipe",
         stderr: "ignore",

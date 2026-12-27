@@ -1,3 +1,6 @@
+import { join } from "node:path";
+import { workerName } from "../src/desktop/worker-name";
+import { isolatedDecoder } from "../src/desktop/decoder-process";
 import { configureTestEngines } from "./test-engines";
 import { test, expect } from "bun:test";
 import { trenchcoat } from "../scripts/trenchcoat";
@@ -163,7 +166,7 @@ test.each(engineNames)("discovers and streams through a %s rehearsal profile", a
   const engine = name + "@rehearsal";
   const { server, model } = trenchcoat();
   try {
-    const client = adapters();
+    const client = adapters(undefined,undefined,isolatedDecoder(join(import.meta.dir,"../dist",workerName)));
     await client.local.restore({
       load: async () => null,
       store: async () => {},
@@ -185,6 +188,11 @@ test.each(engineNames)("discovers and streams through a %s rehearsal profile", a
     expect(result.reason).toBe("stop");
     expect(pieces.length).toBeGreaterThan(1);
     expect(pieces.join("")).toContain("trench coat");
+    const completion:string[]=[];
+    const textResult=await client.generate({ ...job, model:discovered.models[0]! },AbortSignal.timeout(5000),
+      async part=>{completion.push(part)},undefined,"text");
+    expect(textResult.reason).toBe("stop");
+    expect(completion.join("")).toContain("trench coat");
     const buffered = await fetch(new URL("/v1/chat/completions", server.url), {
       method: "POST",
       body: JSON.stringify({ ...job, model, stream: false }),
@@ -195,7 +203,7 @@ test.each(engineNames)("discovers and streams through a %s rehearsal profile", a
   } finally {
     server.stop(true);
   }
-});
+},15000);
 
 test("the local engine dispatch accepts only the text generation contract", async () => {
   let calls = 0;
