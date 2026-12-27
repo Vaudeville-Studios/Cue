@@ -256,13 +256,13 @@ try {
   assert.equal(await page.locator("#models input:checked").count(), 0);
   assert(await page.isVisible("#shareStep"));
   assert(await page.evaluate("document.activeElement.id === 'shareStep'"));
-  await page.click("#accountToggle");
-  await page.waitForSelector("#revoke");
   await checkTransition();
   await page.waitForSelector('html[style*="' + accent + '"]');
   assert.equal(await theme(), accent);
   assert.equal(await page.evaluate('getComputedStyle(document.querySelector("#mark path:last-child")).fill'), "rgb(81, 81, 255)");
   await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.click("#accountToggle");
+  await page.waitForSelector("#revoke");
   await page.fill("#nickname", "Writing PC");
   await page.press("#nickname", "Enter");
   await page.locator("#computer").getByText("Writing PC").waitFor();

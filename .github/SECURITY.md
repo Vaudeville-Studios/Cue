@@ -45,6 +45,8 @@ See the [privacy and retention map](../docs/PRIVACY.md), [protocol](../docs/PROT
 
 ### Desktop controls
 
+The desktop requests a sandboxed Electrobun window with native RPC disabled and navigation limited to the control page. Each page load supplies a fresh script and style nonce. The page can make same-origin requests. Its policy blocks outside scripts and frames, embedded plugins, form submissions and popups. These browser restrictions do not confine the native host.
+
 The desktop build listens for local controls on 127.0.0.1:37641. Fork identifiers use an ephemeral loopback port. POST requires the expected host and a random per-launch capability delivered by URL fragment and held in webview session storage. The origin must match. When WebView2 omits Origin, Cue requires same-origin fetch metadata and the exact local page URL as the referer. Local malware or tools with access to webview storage could obtain this capability. Closing to the tray keeps the service live until pause, revocation or quit. No webview heartbeat is required. An interrupted approval can leave a provisional credential. It permits revocation and cannot start sharing or issue app keys through Cue. The remote socket exposes no control routes. Local engines are trusted. A process on their ports could see prompts. Check cloud execution and disable it in the engine if required.
 
 ### Relay worker

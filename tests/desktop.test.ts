@@ -28,6 +28,19 @@ test("discovery offers each local model once and never offers cloud aliases", as
   );
   try {
     const url = new URL(app.url);
+    const doc = await fetch(url.origin);
+    const csp=doc.headers.get("content-security-policy")!;
+    expect(csp).not.toContain("unsafe-inline");
+    const nonce = /script-src 'nonce-([a-f0-9]+)'/.exec(csp)?.[1];
+    expect(nonce).toBeTruthy();
+    expect(await doc.text()).toContain(`<script nonce="${nonce}"`);
+    const second=await fetch(url.origin);
+    expect(second.headers.get("content-security-policy")).not.toBe(csp);
+    await second.body?.cancel();
+    const other=await fetch(url.origin+"/other",{
+      method:"POST",headers:{origin:url.origin,authorization:"Bearer "+url.hash.slice(1)},body:JSON.stringify({op:"status"})
+    });
+    expect(other.status).toBe(403);
     const webview = (headers: Record<string, string>) =>
       fetch(url.origin, {
         method: "POST",

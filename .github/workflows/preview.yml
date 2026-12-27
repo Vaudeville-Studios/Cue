@@ -42,6 +42,14 @@ jobs:
       - run: bunx playwright install --with-deps chromium --only-shell
       - if: runner.os != 'Windows'
         run: bunx playwright install --with-deps webkit
+      - name: Check isolated native control window
+        shell: bash
+        run: |
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            xvfb-run -a bun scripts/check-native.ts
+          else
+            bun scripts/check-native.ts
+          fi
       - run: bun run verify:ci
       - run: bun run check:ui
       - if: runner.os != 'Windows'

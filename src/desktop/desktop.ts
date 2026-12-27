@@ -1,4 +1,4 @@
-import {readJson} from "../../sdk/src/response";
+import { readJson } from "../../sdk/src/response";
 import { html } from "../../ui/page";
 import { secret } from "../shared/protocol";
 import { localDefaults } from "./desktop-policy";
@@ -31,20 +31,28 @@ export async function desktop(...args: Parameters<typeof cueService>) {
   const server = Bun.serve({
     hostname: "127.0.0.1",
     port,
-    idleTimeout:10,
+    idleTimeout: 10,
     maxRequestBodySize: policy.controlKiB * KiB,
     async fetch(req) {
-      if (req.headers.get("host") !== server.url.host)
+      if (
+        req.headers.get("host") !== server.url.host ||
+        req.url !== server.url.href
+      )
         return new Response(null, { status: 403 });
-      if (req.method === "GET" && req.url === server.url.href)
-        return new Response(page, {
+      if (req.method === "GET") {
+        const nonce = secret();
+        return new Response(page.replaceAll("%%nonce%%", nonce), {
           headers: {
             "content-type": "text/html;charset=utf-8",
-            "content-security-policy":
-              "default-src 'none'; img-src data:; font-src data:; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+            "content-security-policy": `default-src 'none'; img-src data:; font-src data:; script-src 'nonce-${nonce}'; style-src 'nonce-${nonce}'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; sandbox allow-same-origin allow-scripts allow-forms`,
+            "referrer-policy": "same-origin",
+            "permissions-policy":
+              "camera=(), microphone=(), geolocation=(), display-capture=(), usb=(), serial=(), payment=()",
+            "x-content-type-options": "nosniff",
             "cache-control": "no-store",
           },
         });
+      }
       // Windows WebView2 can omit Origin on same-origin POSTs.
       const origin = req.headers.get("origin");
       const local =
@@ -63,8 +71,7 @@ export async function desktop(...args: Parameters<typeof cueService>) {
       if (windowAction !== null) {
         if (
           !options.windowAction ||
-          (windowAction !== "minimize" &&
-            windowAction !== "maximize")
+          (windowAction !== "minimize" && windowAction !== "maximize")
         )
           return new Response(null, { status: 400 });
         options.windowAction(windowAction);

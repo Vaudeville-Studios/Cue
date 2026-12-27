@@ -1,3 +1,4 @@
+import { controlWindow } from "./window-policy";
 import { workerName } from "./worker-name";
 import { isolatedDecoder } from "./decoder-process";
 import { windowIcon } from "./window-icon";
@@ -77,8 +78,7 @@ async function launch() {
     () => {
       const window = new BrowserWindow({
         title: brand.name,
-        url: app.url,
-        sandbox: true,
+        ...controlWindow(app.url),
         titleBarStyle: windows ? "hiddenInset" : "default",
         frame: { width: 1000, height: 780 },
       });
