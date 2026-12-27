@@ -89,6 +89,7 @@ export function terminal(
           await service.execute({ op });
           return report();
         case "status":
+          await service.execute({ op });
           return report();
         case "activity":
           return (

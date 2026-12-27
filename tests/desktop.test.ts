@@ -1,3 +1,5 @@
+import { localDefaults } from "../src/desktop/desktop-policy";
+import { z } from "zod";
 import { configureTestEngines } from "./test-engines";
 import { expect, test } from "bun:test";
 import { desktop } from "../src/desktop/desktop";
@@ -82,7 +84,7 @@ test("an interrupted approval remains revocable after restart without enabling i
             code: "ABCDEF123456",
           });
         case "/pending":
-          return Response.json({...account,confirmed:true});
+          return Response.json({ ...account, confirmed: true });
         case "/device":
           return Response.json({ revoked: true });
         default:
@@ -151,7 +153,7 @@ test("retains both credentials until the staged revocation receipt is valid", as
     },
   });
   const url = new URL(app.url);
-  const revoke = (body:object={op:"revoke"}) =>
+  const revoke = (body: object = { op: "revoke" }) =>
     fetch(url.origin, {
       method: "POST",
       headers: {
@@ -161,9 +163,12 @@ test("retains both credentials until the staged revocation receipt is valid", as
       body: JSON.stringify(body),
     });
   try {
-    expect(await (await revoke({op:"status"})).json()).toMatchObject({unconfirmed:true,shared:[]});
-    expect((await revoke({op:"reset"})).ok).toBe(false);
-    expect((await revoke({op:"reset",confirm:"erase"})).ok).toBe(false);
+    expect(await (await revoke({ op: "status" })).json()).toMatchObject({
+      unconfirmed: true,
+      shared: [],
+    });
+    expect((await revoke({ op: "reset" })).ok).toBe(false);
+    expect((await revoke({ op: "reset", confirm: "erase" })).ok).toBe(false);
     expect(stored).not.toBeNull();
     expect((await revoke()).ok).toBe(false);
     expect(stored).not.toBeNull();
@@ -171,6 +176,158 @@ test("retains both credentials until the staged revocation receipt is valid", as
     expect((await revoke()).ok).toBe(true);
     expect(stored).toBeNull();
   } finally {
+    app.close();
+    relay.stop(true);
+  }
+});
+
+test("status clears only confirmed remote revocations, including interrupted rotations", async () => {
+  let response: () => Response | Promise<Response> = () =>
+    Response.json({ bound: false });
+  const relay = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    fetch(req) {
+      if (new URL(req.url).pathname !== "/binding")
+        return new Response(null, { status: 404 });
+      return req.headers.get("authorization") === "Bearer " + "2".repeat(64)
+        ? response()
+        : Response.json({ bound: false });
+    },
+  });
+  try {
+    for (const [reply, keep] of [
+      [
+        async () => {
+          await Bun.sleep(180);
+          return Response.json({ bound: false });
+        },
+        true,
+      ],
+      [() => Response.json({ bound: false }, { status: 503 }), true],
+      [() => Response.json({ bound: false, unexpected: true }), true],
+      [() => Response.json({ bound: true }), true],
+      [() => Response.json({ bound: false }), false],
+    ] as const) {
+      response = reply;
+      let value: string | null = JSON.stringify({
+        account: "alice",
+        platform: "RoleCall",
+        twoPhase: true,
+        token: "1".repeat(64),
+        nextToken: "2".repeat(64),
+      });
+      const engine = adapters();
+      await configureTestEngines(engine);
+      const app = await desktop(
+        relay.url.origin,
+        {
+          load: async () => value,
+          store: async (v) => {
+            value = v;
+          },
+        },
+        engine,
+        { policy: { ...localDefaults, bindingMs: 100 } },
+      );
+      try {
+        const url = new URL(app.url);
+        const result = await fetch(url.origin, {
+          method: "POST",
+          headers: {
+            origin: url.origin,
+            authorization: "Bearer " + url.hash.slice(1),
+          },
+          body: JSON.stringify({ op: "status" }),
+        });
+        expect(result.ok).toBe(true);
+        const data = await result.json();
+        if (keep) expect(data).toMatchObject({ account: "alice" });
+        else expect(data).not.toHaveProperty("account");
+        expect(!!value).toBe(keep);
+        expect(engine.local.list().length).toBe(2);
+      } finally {
+        app.close();
+      }
+    }
+  } finally {
+    relay.stop(true);
+  }
+});
+
+test("pause during a binding check prevents renewal and reconnect", async () => {
+  const waiting = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  const requests: string[] = [];
+  const relay = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    async fetch(req) {
+      const path = new URL(req.url).pathname;
+      requests.push(path);
+      if (requests.length === 2) {
+        waiting.resolve();
+        await release.promise;
+      }
+      return Response.json(
+        path === "/binding" ? { bound: true } : { renewed: true },
+      );
+    },
+  });
+  const engine = await configureTestEngines(
+    adapters(
+      Object.assign(async () => Response.json({ data: [{ id: "fixture" }] }), {
+        preconnect: fetch.preconnect,
+      }),
+    ),
+  );
+  const app = await desktop(
+    relay.url.origin,
+    {
+      load: async () =>
+        JSON.stringify({
+          account: "alice",
+          platform: "RoleCall",
+          twoPhase: true,
+          token: "1".repeat(64),
+        }),
+      store: async () => {},
+    },
+    engine,
+  );
+  const url = new URL(app.url);
+  const post = (body: object) =>
+    fetch(url.origin, {
+      method: "POST",
+      headers: {
+        origin: url.origin,
+        authorization: "Bearer " + url.hash.slice(1),
+      },
+      body: JSON.stringify(body),
+    });
+  try {
+    const scan = await post({ op: "scan" });
+    const snapshot = z
+      .object({
+        pauseRevision: z.number(),
+        limits: z.record(z.string(), z.number()),
+      })
+      .parse(await scan.json());
+    const start = post({
+      op: "start",
+      models: ["ollama/fixture"],
+      limit: 512,
+      limits: snapshot.limits,
+      pauseRevision: snapshot.pauseRevision,
+    });
+    await waiting.promise;
+    app.pause();
+    release.resolve();
+    const result = await start;
+    expect(requests).toEqual(["/binding", "/binding"]);
+    expect(result.ok).toBe(false);
+  } finally {
+    release.resolve();
     app.close();
     relay.stop(true);
   }

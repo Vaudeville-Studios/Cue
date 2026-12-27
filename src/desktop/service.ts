@@ -1,7 +1,7 @@
-import {readJson} from "../../sdk/src/response";
+import { management } from "./management";
 import { changeAppKey } from "./app-key";
 import { deviceKeys, comparison } from "./sealed";
-import { renew, revokeBinding } from "./renew";
+import { renew, revokeBinding, stillBound, binding } from "./renew";
 import { brand } from "../shared/brand";
 import { preferences } from "./preferences";
 import { artifact, download, source } from "./updates";
@@ -13,15 +13,7 @@ import { adapters } from "./engine";
 import { join } from "node:path";
 import { jobAuthorization } from "./job-authorization";
 import { connect } from "./connection";
-import {
-  desktopVersion, managementBytes,
-  hash,
-  secret,
-  claim,
-  offer,
-  saved,
-  storedPair,
-} from "../shared/protocol";
+import { secret, claim, offer, saved, storedPair } from "../shared/protocol";
 import { action, type Snapshot, type DesktopOptions } from "./controls";
 import type { Vault } from "./profiles";
 import { catalog } from "../shared/catalog";
@@ -171,34 +163,12 @@ export async function cueService(
     state = "Paused";
   }
   const cancel = () => connection?.cancel();
-  async function api(path: string, token: string, body?: object) {
-    if (closed) throw Error("Session closed");
-    const res = await fetch(url + path, {
-      method: body ? "POST" : path === "/device" ? "DELETE" : "GET",
-      headers: {
-        "X-Cue-Version": desktopVersion,
-        ...(path === "/pending" ? { "X-Cue-Accent": "hex" } : {}),
-        Authorization: "Bearer " + token,
-        "content-type": "application/json",
-      },
-      body: JSON.stringify(body),
-      redirect: "error",
-      signal: AbortSignal.timeout(policy.managementMs),
-    });
-    return readJson(res,managementBytes);
-  }
+  const api = management(url, policy, stop.signal);
   async function pendingClaim() {
     if (!pending || pair) throw Error("No pending pairing");
     const { account, platform, accent, confirmed } = claim.parse(await api("/pending", pending));
-    return {
-      account,
-      platform,
-      accent, confirmed,
-      comparison:
-        account && keys
-          ? comparison(account, deviceId, keys.publicKey)
-          : undefined,
-    };
+    const code = account && keys ? comparison(account, deviceId, keys.publicKey) : undefined;
+    return { account, platform, accent, confirmed, comparison: code };
   }
   let closed = false;
   function close() {
@@ -210,10 +180,42 @@ export async function cueService(
     launcher?.close();
     onClose?.();
   }
+  let checkAfter = 0;
+  async function clearPair(reset: boolean) {
+    try {
+      if (pair && preferencesDir) await preferences(preferencesDir,pair,vault,policy.controlKiB).clear();
+      preferenceWarning = "";
+    } catch {
+      if (reset) throw Error("Preferences not removed");
+      preferenceWarning = `${brand.name} could not remove the old local model preferences.`;
+    }
+    if (pair) pair.unconfirmed = true;
+    await vault.store(null);
+    engineStartup = false;
+    remembered = []; textModels = [];
+    limit = defaultOutput;
+    limits = defaults;
+    pair = keys = undefined;
+    deviceId = pending = "";
+    checkAfter = 0;
+  }
   async function execute(input: unknown) {
     const a = action.parse(input);
     if (closed || (a.op === "start" && a.pauseRevision !== pauseRevision))
       throw Error();
+    if (pair?.twoPhase && !pair.unconfirmed && !connection &&
+        (a.op === "status" || a.op === "scan" || a.op === "start") &&
+        (a.op === "start" || Date.now() >= checkAfter)) {
+      checkAfter = Date.now() + 60000;
+      const bound = await stillBound(pair, api).catch(() => null);
+      if (closed || (a.op === "start" && (a.pauseRevision !== pauseRevision || bound === null)))
+        throw Error("Sharing cancelled");
+      if (bound === false) {
+        pause();
+        await clearPair(false);
+        if (a.op === "start") throw Error("Pairing revoked");
+      }
+    }
     switch (a.op) {
       case "update":
         if (!source || downloading) break;
@@ -346,17 +348,12 @@ export async function cueService(
           );
         } catch {
           // A lost acknowledgement may hide a committed approval. Keep its revocation key until resolved.
-          const binding = await api("/binding", approval.token)
-            .then((value) =>
-              z.strictObject({ bound: z.boolean() }).parse(value),
-            )
-            .catch(() => null);
-          if (!binding || binding.bound) throw Error("Unconfirmed");
-          if (!binding.bound) {
-            await vault.store(null);
-            pair = undefined;
-            throw Error("Rejected");
-          }
+          const receipt = await api("/binding", approval.token)
+            .then((value) => binding.parse(value)).catch(() => null);
+          if (!receipt || receipt.bound) throw Error("Unconfirmed");
+          await vault.store(null);
+          pair = undefined;
+          throw Error("Rejected");
         }
         await vault.store(JSON.stringify(approval));
         pair = approval;
@@ -441,6 +438,12 @@ export async function cueService(
           policy,
           authorization,
           hidden, textModels,
+          () => {
+            pause();
+            tail = tail.then(() => clearPair(false)).catch(() => {
+              preferenceWarning = "Revoked. Could not clear saved pairing. Retry disconnect.";
+            });
+          },
         );
         break;
       case "pause":
@@ -471,20 +474,7 @@ export async function cueService(
           activityRevision++;
           recent.length = 0;
         }
-        try {
-          if (pair && preferencesDir) await preferences(preferencesDir,pair,vault,policy.controlKiB).clear();
-          preferenceWarning = "";
-        } catch {
-          if (a.op === "reset") throw Error("Preferences not removed");
-          preferenceWarning = `${brand.name} could not remove the old local model preferences.`;
-        }
-        await vault.store(null);
-        engineStartup = false;
-        remembered = []; textModels = [];
-        limit = defaultOutput;
-        limits = defaults;
-        pair = keys = undefined;
-        deviceId = pending = "";
+        await clearPair(a.op === "reset");
         break;
       case "quit":
         pause();
@@ -493,6 +483,13 @@ export async function cueService(
     }
     return snapshot();
   }
-  return { execute, close, pause, cancel, snapshot };
+  // Serialize remote disconnects with local vault writes.
+  let tail = Promise.resolve();
+  function run(input: unknown) {
+    const result = tail.then(() => execute(input));
+    tail = result.then(() => {}, () => {});
+    return result;
+  }
+  return { execute: run, close, pause, cancel, snapshot };
 }
 export type CueService = Awaited<ReturnType<typeof cueService>>;

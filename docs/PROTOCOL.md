@@ -85,6 +85,8 @@ A verified response can include a terminal encrypted failure frame with sequence
 
 ## Desktop revocation
 
+After a disconnect Cue checks the binding before reconnecting. While paused it checks on status or scan at most once per minute, and before sharing. A confirmed absence clears saved pairing and sharing choices, preserving local engine profiles. A staged renewal requires both credentials to be absent. Timeouts and invalid responses do not authorize local erasure. Hidden or offline clients may only learn of revocation when reopened.
+
 The private relay removes the binding and closes the session before notifying RoleCall. For a claimed pending offer it deletes the offer first. The notification contains only relay_alias and device_id. RoleCall confirms absence using the signed /bindings operation before removing the matching public key and disconnect queue entry. A live binding prevents deletion. A notification timeout or failure never restores access. The independent scheduled reconciliation retries missed cleanup after the confirmation window.
 
 Set CUE_PAIRING_ORIGIN on the relay and the same dedicated CUE_REVOCATION_SECRET on the relay and RoleCall. Keep it separate from CUE_CLEANUP_SECRET and out of desktop builds. Deploy the RoleCall receiver before enabling notifications. Without this secret only scheduled reconciliation runs.

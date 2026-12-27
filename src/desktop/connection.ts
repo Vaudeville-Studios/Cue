@@ -1,5 +1,6 @@
 import { EngineFailure } from "./engine-issue";
-import { readJson } from "../../sdk/src/response";
+import { management } from "./management";
+import { stillBound } from "./renew";
 import { openJob } from "./sealed";
 import { fifo } from "./fifo";
 import { waitForIssue, type JobAuthorization } from "./job-authorization";
@@ -8,7 +9,6 @@ import { localDefaults } from "./desktop-policy";
 import { defaults, effective, KiB, type Budget } from "../shared/limits";
 import { z } from "zod";
 import {
-  managementBytes,
   desktopVersion,
   type saved,
   command,
@@ -34,9 +34,11 @@ export function connect(
   authorization?: JobAuthorization,
   hidden?: Awaited<ReturnType<typeof import("./private-inventory").hideModels>>,
   textModels: string[] = [],
+  onRevoked?: () => void,
 ) {
   if (url.startsWith("https:") && !authorization)
     throw Error("Missing desktop verifier");
+  const stop = new AbortController();
   let stopped = false,
     socket: WebSocket | undefined,
     retry = 500;
@@ -52,17 +54,11 @@ export function connect(
   let timer: ReturnType<typeof setTimeout>;
   async function retryOpen() {
     try {
-      const response = await fetch(url + "/binding", {
-        headers: { Authorization: "Bearer " + pair.token },
-        redirect: "error",
-        signal: AbortSignal.timeout(policy.bindingMs),
-      });
-      const binding = z
-        .strictObject({ bound: z.boolean() })
-        .parse(await readJson(response, managementBytes));
+      const bound = await stillBound(pair, management(url, policy, stop.signal));
       if (stopped) return;
-      if (!binding.bound) {
-        status("Revoked. Disconnect to clear");
+      if (!bound) {
+        if (onRevoked) onRevoked();
+        else status("Revoked. Disconnect to clear");
         return;
       }
     } catch {
@@ -299,6 +295,7 @@ export function connect(
     counts: queue.counts,
     close() {
       stopped = true;
+      stop.abort();
       clearTimeout(timer);
       cancel();
       socket?.close();

@@ -174,7 +174,7 @@ async function exercise(privateMode: boolean) {
     if (privateMode) {
       const owner = "a".repeat(64),
         other = "b".repeat(64);
-      const { model } = await enroll(owner);
+      const { model, local } = await enroll(owner);
       const second = await enroll(other);
       const settings = {
         models: ["ollama/fixture"],
@@ -229,6 +229,9 @@ async function exercise(privateMode: boolean) {
       expect(await admin.models(owner)).toEqual([]);
       expect(await admin.models(other)).toHaveLength(1);
       expect(notices).toEqual([]);
+      for (let i = 0; i < 60 && (await local("status")).account; i++) await Bun.sleep(25);
+      expect((await local("status")).account).toBeUndefined();
+      expect((await second.local("status")).account).toBe(other);
       await second.local("revoke");
       expect(await admin.devices(other)).toEqual([]);
       expect(notices).toEqual([{relay_alias:other,device_id:textDevice.id}]);
