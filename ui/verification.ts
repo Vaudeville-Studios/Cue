@@ -40,7 +40,6 @@ export function headline(data: Snapshot, waiting: boolean, claim?: Account) {
   if (data.shared.length)
     return data.state === "Generating" ? "Generating locally" : "Local models";
 
-  if (!data.url) return "Discover local models";
   if (!data.account)
     return claim
       ? "Confirm your account"

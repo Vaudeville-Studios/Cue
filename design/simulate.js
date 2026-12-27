@@ -42,10 +42,10 @@ const models = ["ollama/Aria-8B", "lmstudio/Sonnet-12B"];
 const identity = { account: "studio-demo", platform: "RoleCall" };
 const data = {
   name: "STUDIO-PC",
-  url: page === 9 ? "" : "https://cue.example.org",
+  url: "https://cue.example.org",
   startup: false,
   trayAvailable: true,
-  browserPairing: true,
+  browserPairing: page !== 9,
   preferenceWarning: "",
   unconfirmed: page === 8,
   state:

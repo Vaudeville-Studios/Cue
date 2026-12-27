@@ -20,7 +20,7 @@ export default {
     win: { icon: "dist/cue.png" },
     linux: { icon: "dist/cue.png" },
   },
-  scripts: { postBuild: "scripts/windows-brand.ts" },
+  scripts: process.platform === "win32" ? { postBuild: "scripts/windows-brand.ts" } : {},
   release: { updateAuthority: "none" },
   runtime: { exitOnLastWindowClosed: false, rpcTransport: "native" },
 };

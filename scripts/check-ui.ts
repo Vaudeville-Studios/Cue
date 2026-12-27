@@ -198,6 +198,8 @@ try {
   await page.click("#startup");
   await page.waitForSelector('#startup[aria-pressed="false"]');
   assert(!login);
+  assert(await page.locator("#pair").isVisible());
+  assert(await page.locator("#pairBrowser").isVisible());
   await page.click("#pairBrowser");
   await page.waitForSelector("#code:not(:empty)");
   const code = await page.innerText("#code strong");

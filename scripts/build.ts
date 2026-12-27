@@ -1,12 +1,13 @@
 import { trust } from "./build-trust";
-import { renderIcon } from "../design/render-icon";
+import { prepareIcons } from "./icons";
 const dev = ["dev", "build-only"].includes(process.argv[2]);
 const define = trust(dev);
-if (!process.env.BRIDGE_URL)
-  console.log("Discovery preview. No platform relay configured.");
-await renderIcon();
+prepareIcons();
 await Bun.build({
-  entrypoints: ["src/desktop/main.ts", "src/desktop/windows-menu.ts"],
+  entrypoints: [
+    "src/desktop/main.ts",
+    ...(process.platform === "win32" ? ["src/desktop/windows-menu.ts"] : []),
+  ],
   outdir: "dist",
   target: "bun",
   external: ["electrobun/*"],
@@ -14,13 +15,13 @@ await Bun.build({
   throw: true,
 });
 const result = Bun.spawnSync(
-  ["bunx", "electrobun", "build", dev ? "--env=dev" : "--env=stable"],
+  ["bun", "run", "--bun", "electrobun", "build", dev ? "--env=dev" : "--env=stable"],
   { stdout: "inherit", stderr: "inherit" },
 );
 if (!result.success) process.exit(1);
 if (process.argv[2] === "dev")
   process.exit(
-    await Bun.spawn(["bunx", "electrobun", "run"], {
+    await Bun.spawn(["bun", "run", "--bun", "electrobun", "run"], {
       stdout: "inherit",
       stderr: "inherit",
     }).exited,

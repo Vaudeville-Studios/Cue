@@ -101,7 +101,7 @@ function validate() {
     : shared.length ? "Changes have not been applied." : "");
 }
 function paired(data: Snapshot) {
-  return !!data.url && !!data.account && !data.unconfirmed;
+  return !!data.account && !data.unconfirmed;
 }
 function list(data: Snapshot, reset: boolean) {
   if (reset) edited = false;
@@ -180,24 +180,22 @@ function render(data: Snapshot) {
     claim = undefined;
     el("code").textContent = "";
   }
-  el("account").textContent = !data.url
-    ? `Discovery only. Install a platform build of ${appName} to pair this computer.`
-    : data.account
-      ? data.platform + " / " + data.account
-      : claim
-        ? claim.confirmed
-          ? claim.platform + " confirmed. Approve only if all four colors and your account match. Use Show codes for an exact check."
-          : "Check the colors in order and your account ID. Choose Codes match in " + claim.platform + " first. Cancel if anything differs."
-        : waiting
-          ? "Enter this code on the Cue pairing page within " +
-            minutes +
-            " minutes."
-          : data.browserPairing
-            ? "Pair here in your browser, or use a code on another device."
-            : "Get a code to connect this computer.";
-  el("pair").hidden = !!data.account || !data.url;
+  el("account").textContent = data.account
+    ? data.platform + " / " + data.account
+    : claim
+      ? claim.confirmed
+        ? claim.platform + " confirmed. Approve only if all four colors and your account match. Use Show codes for an exact check."
+        : "Check the colors in order and your account ID. Choose Codes match in " + claim.platform + " first. Cancel if anything differs."
+      : waiting
+        ? "Enter this code on the Cue pairing page within " +
+          minutes +
+          " minutes."
+        : data.browserPairing
+          ? "Pair here in your browser, or use a code on another device."
+          : "Get a code to connect this computer.";
+  el("pair").hidden = !!data.account;
   el("pairBrowser").hidden =
-    !!data.account || !data.url || !data.browserPairing || waiting;
+    !!data.account || !data.browserPairing || waiting;
   el("preferences").textContent = data.preferenceWarning;
   el("pair").textContent = waiting
     ? "Replace pairing code"
@@ -232,14 +230,10 @@ function render(data: Snapshot) {
   el("headline").textContent = headline(data,waiting,claim);
   el("platform").textContent = data.account
     ? data.unconfirmed ? "Verification required" : "Connected account"
-    : data.url
-      ? "Connect an account"
-      : "Discovery only";
+    : "Connect an account";
   const status =
     !data.account && data.state === "Paused"
-      ? data.url
-        ? "Not paired"
-        : "Preview"
+      ? "Not paired"
       : data.state;
   if (el("state").textContent !== status) el("state").textContent = status;
   el("state").dataset.active = String(
@@ -253,7 +247,7 @@ function render(data: Snapshot) {
   el("activity").hidden =
     !connected || (!data.shared.length && !data.recent.length);
   const page = el("relay").dataset.page;
-  el("relay").textContent = !data.url ? "Offline preview" :
+  el("relay").textContent =
     page?.startsWith("https") ? decodeURIComponent(page) : data.url;
 
   el("shared").textContent = data.shared.length
@@ -262,7 +256,7 @@ function render(data: Snapshot) {
       " / " +
       data.limit +
       " tokens"
-    : data.url && !data.account
+    : !data.account
       ? claim
         ? "Verify the account below before granting access."
         : waiting
@@ -270,13 +264,11 @@ function render(data: Snapshot) {
           : "After pairing, choose which models to share."
       : !data.models.length
         ? "Start a local engine to find your models."
-        : !data.url
-          ? "Discovery preview. No models shared."
-          : data.unconfirmed
-            ? "Finish reconnecting before sharing."
-            : data.remembered.length
-              ? "Sharing is paused. Review your saved selection before resuming."
-              : "Select a model and choose Share selected models.";
+        : data.unconfirmed
+          ? "Finish reconnecting before sharing."
+          : data.remembered.length
+            ? "Sharing is paused. Review your saved selection before resuming."
+            : "Select a model and choose Share selected models.";
   el("pause").hidden = !data.shared.length;
   el("cancel").hidden = data.state !== "Generating";
   el("sharing").hidden =

@@ -17,7 +17,7 @@ const pages = [
   "Offline",
   "No engine",
   "Recovery",
-  "Preview",
+  "Manual pairing",
   "Limits",
   "App key",
   "Startup",

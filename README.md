@@ -42,21 +42,28 @@ If the values differ, discard the ZIP. A matching checksum helps detect a damage
 <details>
 <summary>Run from Git instead</summary>
 
-This lets you check whether Cue can find your models. **A standard Git build can't pair with RoleCall.** For pairing, use a desktop download above.
+Git builds include RoleCall pairing. You can add an engine before or after pairing. Setup installs the build dependencies automatically.
 
-You'll need [Git](https://git-scm.com/downloads), [Node.js 22 or later](https://nodejs.org/en/download) and [Bun 1.4.2](https://bun.sh/). Open PowerShell on Windows or Terminal on macOS or Linux.
+You'll need [Git](https://git-scm.com/downloads) and [Bun 1.4.2](https://bun.sh/). Open PowerShell on Windows or Terminal on macOS or Linux.
 
 ```sh
 git clone https://github.com/Vaudeville-Studios/Cue.git
 cd Cue
-bun install --frozen-lockfile
 bun run setup
 cue
 ```
 
 After setup, type **`cue`** from any folder to open the desktop app. Keep the checkout in place. Setup adds a launcher to your Bun bin folder and prints its location. If your terminal can't find it, add that folder to your PATH and reopen the terminal. To remove the shortcut, delete only the printed launcher file.
 
-After pulling changes, run `bun run setup` again from the Cue folder. To create a local package instead, run `bun run package` and look in `artifacts`. Packaging alone doesn't enable pairing.
+**Seeing Discovery only in an older Git installation?** Quit Cue, then run these commands in your existing Cue folder. Your saved engines stay in place.
+
+```sh
+git pull --ff-only
+bun run setup
+cue
+```
+
+To build an installer instead, run `bun run package` and look in `artifacts`.
 
 </details>
 
