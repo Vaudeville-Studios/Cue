@@ -1,6 +1,6 @@
 # Cue security and privacy
 
-**Report a security issue privately** to the maintainer or use GitHub's private vulnerability reporting when enabled. Include the version, operating system and steps using made-up data. Leave out pairing links, codes, keys, identifiers and chat text.
+[Report a security issue privately](https://github.com/Vaudeville-Studios/Cue/security/advisories/new). Include the version, operating system and steps using made-up data. Leave out pairing links, codes, keys, identifiers and chat text.
 
 ## How a reply reaches your computer
 

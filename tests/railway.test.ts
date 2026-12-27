@@ -1,3 +1,5 @@
+import { secret } from "../src/shared/protocol";
+import { deviceKeys } from "../src/desktop/sealed";
 import { revocationNotice } from "../src/relay/revocation";
 import { cleanup } from "../scripts/cleanup";
 import { test, expect } from "bun:test";
@@ -91,4 +93,70 @@ test("revocation sends only the exact alias and device to the configured cleanup
   );
   await notify!(pin);
   expect(calls).toBe(1);
+});
+
+test("desktop cancellation and revocation notify only after binding removal", async () => {
+  const auth = fixture(),
+    account = secret();
+  const notices: unknown[] = [];
+  const g = gateway(
+    ":memory:",
+    "RoleCall",
+    auth.trust,
+    0,
+    {},
+    "127.0.0.1",
+    async (pin) => {
+      const response = await signed("/bindings", [pin]);
+      notices.push({ pin, bindings: await response.json() });
+    },
+  );
+  function signed(path: string, data: object) {
+    const body = JSON.stringify(data);
+    return fetch(g.url + path, {
+      method: "POST",
+      headers: auth.headers(account, path, body),
+      body,
+    });
+  }
+  try {
+    for (const approve of [false, true]) {
+      const id = crypto.randomUUID(),
+        token = secret();
+      const headers = {
+        authorization: "Bearer " + token,
+        "content-type": "application/json",
+        "x-cue-version": "test",
+      };
+      const publicKey = (await deviceKeys()).publicKey;
+      const pair = await fetch(g.url + "/pair", {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ id, name: "Test", twoPhase: true, publicKey }),
+      });
+      const { code } = (await pair.json()) as { code: string };
+      expect((await signed("/claim", { code })).ok).toBe(true);
+      expect((await signed("/confirm", { id, publicKey })).ok).toBe(true);
+      if (approve) {
+        const approval = await fetch(g.url + "/approve", {
+          method: "POST",
+          headers,
+          body: JSON.stringify({ account, platform: "RoleCall" }),
+        });
+        expect(approval.ok).toBe(true);
+      }
+      const pin = { relay_alias: account, device_id: id };
+      expect(await (await signed("/bindings", [pin])).json()).toEqual([
+        approve,
+      ]);
+      const revoke = await fetch(g.url + "/device", {
+        method: "DELETE",
+        headers,
+      });
+      expect(await revoke.json()).toEqual({ revoked: true });
+      expect(notices.splice(0)).toEqual([{ pin, bindings: [false] }]);
+    }
+  } finally {
+    g.stop();
+  }
 });
