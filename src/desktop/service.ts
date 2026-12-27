@@ -412,11 +412,6 @@ export async function cueService(
         }
         if (pending) await revokeBinding({token:pending},api);
         if (a.op === "reset") {
-          if (startup) {
-            startup.set(false);
-            login = startup.read();
-            if (login !== false) throw Error("Startup still enabled");
-          }
           await engine.local.clear();
           models = [];
           engines = [];
@@ -425,6 +420,14 @@ export async function cueService(
           recent.length = 0;
         }
         await clearPair(a.op === "reset");
+        if (a.op === "reset" && startup) {
+          login = startup.read();
+          if (login) {
+            startup.set(false);
+            login = startup.read();
+            if (login !== false) throw Error("Startup still enabled");
+          }
+        }
         break;
       case "quit":
         pause();

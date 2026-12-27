@@ -15,7 +15,7 @@ import {
 import { Database } from "bun:sqlite";
 import { brand } from "../shared/brand";
 import { cueService } from "../desktop/service";
-import { vault } from "../desktop/vault";
+import { vaults } from "../desktop/vault";
 import { adapters } from "../desktop/engine";
 import { readDesktopPolicy } from "../desktop/desktop-policy";
 import { terminal, help } from "./terminal";
@@ -129,19 +129,17 @@ async function session(
     }
     const policy = readDesktopPolicy(dir);
     const engine = adapters(undefined, policy, start);
-    await engine.local.restore(remember ? vault("terminal-engines") : memory());
-    const service = await cueService(
-      RELAY_ORIGIN,
-      remember ? vault("terminal:" + RELAY_ORIGIN) : memory(),
-      engine,
-      {
-        terminal: true,
-        inventoryPin: INVENTORY_PUBLIC || undefined,
-        generationKey: GENERATION_PUBLIC || undefined,
-        policy,
-        preferencesDir: join(dir, "choices"),
-      },
-    );
+    const store = remember
+      ? vaults("terminal")
+      : { engines: memory(), pair: memory() };
+    await engine.local.restore(store.engines);
+    const service = await cueService(RELAY_ORIGIN, store.pair, engine, {
+      terminal: true,
+      inventoryPin: INVENTORY_PUBLIC || undefined,
+      generationKey: GENERATION_PUBLIC || undefined,
+      policy,
+      preferencesDir: join(dir, "choices"),
+    });
     const input = terminalInput(
       policy.controlKiB * KiB,
       (text) => process.stdout.write(text),

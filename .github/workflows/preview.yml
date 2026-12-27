@@ -50,6 +50,9 @@ jobs:
           else
             bun scripts/check-native.ts
           fi
+      - name: Check Windows login in an isolated registry tree
+        if: runner.os == 'Windows'
+        run: bun scripts/check-login.ts
       - run: bun run verify:ci
       - run: bun run check:ui
       - if: runner.os != 'Windows'

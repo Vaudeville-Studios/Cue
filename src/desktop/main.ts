@@ -2,7 +2,7 @@ import { controlWindow } from "./window-policy";
 import { workerName } from "./worker-name";
 import { isolatedDecoder } from "./decoder-process";
 import { windowIcon } from "./window-icon";
-import { vault } from "./vault";
+import { vaults } from "./vault";
 import { brand } from "../shared/brand";
 // Electrobun runs the control window separately from the local inference service.
 import { BuildConfig } from "electrobun/main/build-config";
@@ -30,7 +30,8 @@ async function launch() {
   const policy = readDesktopPolicy(paths.userData);
   const workers = isolatedDecoder(join(RESOURCES_FOLDER, "app", workerName));
   const engines = adapters(undefined, policy, workers);
-  await engines.local.restore(vault("local-engines"));
+  const store = vaults("desktop");
+  await engines.local.restore(store.engines);
   const tray = new Tray({
     title: brand.name,
     image:
@@ -43,7 +44,7 @@ async function launch() {
   const windows = process.platform === "win32";
   let frame: BrowserWindow | undefined;
   let shutdown: (() => void) | undefined;
-  const app = await desktop(RELAY_ORIGIN, vault(RELAY_ORIGIN), engines, {
+  const app = await desktop(RELAY_ORIGIN, store.pair, engines, {
     policy,
     inventoryPin: INVENTORY_PUBLIC,
     generationKey: GENERATION_PUBLIC,
@@ -66,7 +67,9 @@ async function launch() {
       try {
         shutdown?.();
       } finally {
-        void Promise.race([workers.shutdown(), Bun.sleep(2000)]).finally(() => quit());
+        void Promise.race([workers.shutdown(), Bun.sleep(2000)]).finally(() =>
+          quit(),
+        );
       }
     },
     trayAvailable: () => tray.visible,
