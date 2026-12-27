@@ -1,3 +1,4 @@
+import { decoder, type StartDecoder } from "./decoder";
 import { EngineFailure, type EngineIssue } from "./engine-issue";
 import { applySamplers, type Sampling } from "./samplers";
 import { completionBody, transcriptWriter } from "./text-completion";
@@ -16,26 +17,6 @@ const candidate = z.object({
   status: z.string().nullish(),
   remote_host: z.string().nullish(),
   remote_model: z.string().nullish(),
-});
-const event = z.object({
-  error: z.nullish(z.never()),
-  usage: usage.strip().nullish(),
-  choices: z
-    .array(
-      z.object({
-        index: z.literal(0).optional(),
-        text: z.string().nullish(),
-        delta: z
-          .object({
-            content: z.string().nullish(),
-            tool_calls: z.tuple([]).nullish(),
-            function_call: z.nullish(z.never()),
-          })
-          .nullish(),
-        finish_reason: finish.nullish(),
-      }),
-    )
-    .max(1),
 });
 async function* batches(
   response: EngineResponse,
@@ -67,6 +48,7 @@ async function* batches(
 export function adapters(
   request: EngineRequest = direct,
   policy = localDefaults,
+  startDecoder: StartDecoder = decoder,
 ) {
   const local = profiles();
   function call(
@@ -184,62 +166,37 @@ export function adapters(
       return write(text);
     };
     const output = raw ? transcriptWriter(forward, sampling?.stop) : undefined;
-    const res = await call(engine, raw ? "/completions" : "/chat/completions", {
-      method: "POST",
-      signal,
-      headers: { "content-type": "application/json" },
-      body: payload,
-    }).catch(() => fail("offline"));
-    if (res.status !== 200) fail(res.status);
-    if (!res.body) fail("incomplete");
-    let reason: z.infer<typeof finish> | undefined,
-      stats: z.infer<typeof usage> | undefined;
-    for await (const lines of batches(res, maxKiB, fail)) {
+    const parser = await startDecoder(raw, signal).catch(() => fail("decoder"));
+    try {
       signal.throwIfAborted();
-      let text = "",
-        done = false;
-      for (const line of lines) {
-        if (!line.startsWith("data:")) continue;
-        const data = line.slice(5).trim();
-        if (data === "[DONE]") {
-          done = true;
-          break;
-        }
-        let parsed: unknown;
-        try {
-          parsed = JSON.parse(data);
-        } catch {
-          return fail("invalid");
-        }
-        const decoded = event.safeParse(parsed);
-        if (!decoded.success)
-          return fail(
-            z.object({ error: z.object({}) }).safeParse(parsed).success
-              ? "stream"
-              : "invalid",
-          );
-        const frame = decoded.data;
-        if (frame.usage) stats = frame.usage;
-        const choice = frame.choices[0];
-        if (!choice) continue;
-        if (reason) fail("format");
-        if (
-          raw
-            ? choice.delta != null || choice.text == null
-            : choice.text != null
-        )
-          fail("format");
-        text += raw ? choice.text! : (choice.delta?.content ?? "");
-        if (choice.finish_reason) reason = choice.finish_reason;
+      const res = await call(engine, raw ? "/completions" : "/chat/completions", {
+        method: "POST",
+        signal,
+        headers: { "content-type": "application/json" },
+        body: payload,
+      }).catch(() => fail("offline"));
+      if (res.status !== 200) fail(res.status);
+      if (!res.body) fail("incomplete");
+      let reason: z.infer<typeof finish> | undefined,
+        stats: z.infer<typeof usage> | undefined;
+      for await (const lines of batches(res, maxKiB, fail)) {
+        signal.throwIfAborted();
+        const frame = await parser.decode(lines).catch(() => fail("decoder"));
+        signal.throwIfAborted();
+        if ("error" in frame) return fail(frame.error);
+        reason = frame.reason;
+        stats = frame.stats;
+        if (frame.text) await (output ?? forward)(frame.text);
+        if (frame.done) break;
       }
-      if (text) await (output ?? forward)(text);
-      if (done) break;
+      signal.throwIfAborted();
+      if (!reason) return fail("incomplete");
+      if (output) await output("", true);
+      if (!visible) fail(reason === "length" ? "empty_limit" : reason === "content_filter" ? "filtered" : "empty");
+      return { reason, usage: stats };
+    } finally {
+      await parser.close();
     }
-    signal.throwIfAborted();
-    if (!reason) return fail("incomplete");
-    if (output) await output("", true);
-    if (!visible) fail(reason === "length" ? "empty_limit" : reason === "content_filter" ? "filtered" : "empty");
-    return { reason, usage: stats };
   }
   return { discover, generate, local };
 }

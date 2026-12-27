@@ -1,3 +1,4 @@
+import { isolatedDecoder } from "./decoder-process";
 import { windowIcon } from "./window-icon";
 import { vault } from "./vault";
 import { brand } from "../shared/brand";
@@ -26,7 +27,11 @@ declare const PAIRING_ORIGIN: string;
 
 async function launch() {
   const policy = readDesktopPolicy(paths.userData);
-  const engines = adapters(undefined, policy);
+  const engines = adapters(
+    undefined,
+    policy,
+    isolatedDecoder(join(RESOURCES_FOLDER, "app", "decoder-worker.js")),
+  );
   await engines.local.restore(vault("local-engines"));
   const tray = new Tray({
     title: brand.name,

@@ -6,6 +6,7 @@ prepareIcons();
 await Bun.build({
   entrypoints: [
     "src/desktop/main.ts",
+    "src/desktop/decoder-worker.ts",
     ...(process.platform === "win32" ? ["src/desktop/windows-menu.ts"] : []),
   ],
   outdir: "dist",

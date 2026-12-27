@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '["windows-latest","macos-latest","macos-15-intel","ubuntu-24.04","ubuntu-24.04-arm"]' || '["windows-latest","macos-latest","ubuntu-24.04"]') }}
+        os: ${{ fromJSON((github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/heads/sandbox/')) && '["windows-latest","macos-latest","macos-15-intel","ubuntu-24.04","ubuntu-24.04-arm"]' || '["windows-latest","macos-latest","ubuntu-24.04"]') }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -23,7 +23,7 @@ jobs:
         with:
           bun-version: 1.4.2
       - if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-0 libayatana-appindicator3-1 librsvg2-2 libsecret-1-0
+        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-0 libayatana-appindicator3-1 librsvg2-2 libseccomp2 libsecret-1-0
       - name: Test Git setup without Playwright browsers
         shell: bash
         run: |

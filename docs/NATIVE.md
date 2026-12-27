@@ -6,9 +6,9 @@ Build each preview on the target OS. [Electrobun platform guide](https://docs.el
 |---|---|---|
 | Windows | WebView2 and Credential Manager | Optional sign-in setting in installed Cue |
 | macOS 14+ | WKWebView and unlocked login Keychain | Use Login Items for the installed app |
-| Linux desktop | GTK 3, WebKitGTK 4.1, libsecret and an unlocked Secret Service on the session bus | Use the desktop's Startup Applications settings |
+| Linux desktop | GTK 3, WebKitGTK 4.1, libseccomp.so.2, libsecret and an unlocked Secret Service on the session bus | Use the desktop's Startup Applications settings |
 
-On Ubuntu install libgtk-3-0, libwebkit2gtk-4.1-0, libayatana-appindicator3-1, librsvg2-2 and libsecret-1-0. Provide a desktop keyring such as GNOME Keyring. A headless machine with only SSH is outside this desktop target. Cue has no plaintext credential fallback. If the tray is unavailable, closing the window quits. Verify actual tray access before relying on it, especially with GNOME extensions.
+On Ubuntu install libgtk-3-0, libwebkit2gtk-4.1-0, libayatana-appindicator3-1, librsvg2-2, libseccomp2 and libsecret-1-0. Provide a desktop keyring such as GNOME Keyring. A headless machine with only SSH is outside this desktop target. Cue has no plaintext credential fallback. If the tray is unavailable, closing the window quits. Verify actual tray access before relying on it, especially with GNOME extensions.
 
 ## Reproducible local checks
 

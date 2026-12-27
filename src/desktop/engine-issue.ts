@@ -1,5 +1,6 @@
 import { z } from "zod";
 const reasons = {
+  decoder: "The isolated reply decoder stopped or could not start. Restart Cue and check the installation.",
   empty: "The model stopped with no reply text. Check stop sequences and the chat template before trying another swipe.",
   empty_limit: "The model reached its output limit with no reply text. Increase the output budget or reduce reasoning.",
   filtered: "The engine filtered the reply and returned no reply text.",

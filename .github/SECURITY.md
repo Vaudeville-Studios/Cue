@@ -47,6 +47,16 @@ See the [privacy and retention map](../docs/PRIVACY.md), [protocol](../docs/PROT
 
 The desktop build listens for local controls on 127.0.0.1:37641. Fork identifiers use an ephemeral loopback port. POST requires the expected host and a random per-launch capability delivered by URL fragment and held in webview session storage. The origin must match. When WebView2 omits Origin, Cue requires same-origin fetch metadata and the exact local page URL as the referer. Local malware or tools with access to webview storage could obtain this capability. Closing to the tray keeps the service live until pause, revocation or quit. No webview heartbeat is required. An interrupted approval can leave a provisional credential. It permits revocation and cannot start sharing or issue app keys through Cue. The remote socket exposes no control routes. Local engines are trusted. A process on their ports could see prompts. Check cloud execution and disable it in the engine if required.
 
+### Desktop reply decoder (source builds)
+
+The desktop starts one decoder subprocess per generation before contacting the configured engine. Only the mode and batches of engine response lines go to the decoder. Replies can include sensitive chat text. The parent checks the decoded fields, packet size and time budget. If startup or decoding fails, the request stops. The desktop never retries in process. The terminal still uses the same parser in process.
+
+- On Windows a Job Object limits the decoder to one process. The worker still has user-level file and network permissions.
+- On Linux the worker requires libseccomp.so.2. It installs a synchronized syscall allowlist before acknowledging readiness. Existing pipes remain usable. The policy denies opening new files, creating sockets and launching processes.
+- On macOS the worker runs separately with the application's permissions. No additional OS sandbox has been verified.
+
+These controls apply to the reply parser only. The desktop still handles job verification, decryption, engine connections, credentials and user controls. It trusts the installed worker bundle and runtime. A separate process alone cannot protect these resources from code running with the same user permissions. Test each packaged target before making release claims.
+
 ### Local storage and startup
 
 Desktop credentials use Bun.secrets. Cue stores a separate versioned file containing model IDs, output limit and engine startup preference under the application data directory. A pairing-specific digest names the file. Each save uses a fresh AES-GCM key in the system vault. An interrupted save can require reselection. Replacing the file alone with an older copy fails authentication. This does not protect against account takeover or restoration of both vault and file. Local revocation removes it. Corrupt or missing settings never grant access. A local Windows sign-in toggle manages only Cue's user Run value and refuses conflicting installations. Neither sign-in nor engine startup is enabled by default.

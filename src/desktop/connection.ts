@@ -245,7 +245,11 @@ export function connect(
               if (error instanceof EngineFailure && !job.signal.aborted) {
                 detail = error.message + " Local port " + error.port + ".";
                 if (sealed)
-                  await write(await sealed.seal({ failure: error.issue }));
+                  await write(await sealed.seal({
+                    failure: error.issue.reason === "decoder"
+                      ? { mode, reason: "incomplete" }
+                      : error.issue,
+                  }));
               }
               throw error;
             });

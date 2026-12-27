@@ -9,6 +9,7 @@ export default {
   build: {
     bun: { entrypoint: "dist/main.js" },
     copy: {
+      "dist/decoder-worker.js": "decoder-worker.js",
       ...(process.platform === "win32"
         ? { "dist/windows-menu.js": "windows-menu.js" }
         : {}),
