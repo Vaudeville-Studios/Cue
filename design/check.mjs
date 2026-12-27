@@ -46,8 +46,8 @@ try {
       brand.mark,
     );
     if (n === 1) await p.waitForSelector("#approve");
-    if (n === 11) await p.waitForSelector("#keys[open] #rotate");
-    if (n === 7) await p.waitForSelector("#revoke");
+    if (n === 11) { await p.click("#accountToggle"); await p.waitForSelector("#keys[open] #rotate"); }
+    if (n === 7) { await p.click("#accountToggle"); await p.waitForSelector("#revoke"); }
     if (n < 3 || [7, 8, 9, 11].includes(n)) {
       assert.equal(
         await p.getByRole("checkbox").count(),

@@ -124,7 +124,7 @@ export function renderProfiles(
     tag.value = "";
     key.value = "";
     const active = data.engines.find((row) => row.name === engine);
-    port.value = engine ? String(active?.port ?? catalog[family(engine)].port) : "";
+    port.value = engine ? String(active?.port ?? catalog[family(engine)].port ?? "") : "";
     el("removeServer").hidden = !active;
     el("keyHint").hidden = !active;
     el("profileError").textContent = "";

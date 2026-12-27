@@ -124,8 +124,11 @@ try {
   assert(await page.locator("#serverFields").isHidden());
   for (const [name, { port }] of Object.entries(catalog)) {
     await page.selectOption("#serverChoices", name);
-    assert.equal(await page.inputValue("#serverPort"), String(port));
+    assert.equal(await page.inputValue("#serverPort"), String(port ?? ""));
   }
+  await page.selectOption("#serverChoices", "custom");
+  await page.click("#saveServer");
+  await page.getByText("Enter a port from 1 to 65535.").waitFor();
   await page.selectOption("#serverChoices", "lmstudio");
   await page.click("#saveServer");
   await page.getByText("LM Studio / Models available").waitFor();
@@ -246,6 +249,12 @@ try {
   assert.notEqual(original, accent);
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.click("#approve");
+  await page.waitForSelector("#accountToggle");
+  assert(await page.isHidden("#revoke"));
+  assert.equal(await page.locator("#models input:checked").count(), 0);
+  assert(await page.isVisible("#shareStep"));
+  assert(await page.evaluate("document.activeElement.id === 'shareStep'"));
+  await page.click("#accountToggle");
   await page.waitForSelector("#revoke");
   await page.waitForSelector("html[data-tinted]");
   assert.notEqual(await theme(), original);
@@ -271,6 +280,8 @@ try {
   await choice.locator("..").click();
   assert(!(await choice.isChecked()));
   await choice.check();
+  assert.equal(await page.textContent("#hint"), "1 selected. Ready to share.");
+  assert.equal(await page.evaluate("getComputedStyle(document.querySelector('#shareBar')).position"), "sticky");
   await page.click("#scan");
   await page.waitForSelector("#start:enabled");
   assert(await page.isHidden("#limit"));
@@ -345,7 +356,7 @@ try {
   await page.fill("#limit","32768");
   await page.click("#start");
   await page.getByText(/Changes applied.*32768/).waitFor();
-  await page.getByText(/Generation timeout .*120 .relay limit/).waitFor();
+  await page.getByText(/Generation timeout .*300 .relay limit/).waitFor();
   await page.getByText(/System tray unavailable/).waitFor();
   await page.reload();
   await page.getByText("Online", { exact: true }).waitFor();
@@ -359,6 +370,7 @@ try {
       "document.documentElement.scrollWidth<=innerWidth",
     ),
   );
+  await page.click("#accountToggle");
   await page.click("#keys summary");
   await page.click("#rotate");
   await page.getByRole("dialog").waitFor();
@@ -372,6 +384,15 @@ try {
   await mode.getByRole("button",{name:"Text"}).click();
   await page.click("#start");
   await page.getByText("Online",{exact:true}).waitFor();
+  await page.locator("#resetCue").scrollIntoViewIfNeeded();
+  await page.evaluate(`window.scrollTo(0, document.body.scrollHeight);
+    window.edits=0;
+    window.tracker=new MutationObserver(changes=>window.edits+=changes.length);
+    window.tracker.observe(document.querySelector("#startupSettings"), {childList:true,subtree:true})`);
+  await page.waitForResponse(r => r.request().postDataJSON()?.op === "status");
+  await page.waitForTimeout(100);
+  assert.equal(await page.evaluate("tracker.disconnect();window.edits"), 0);
+  assert(await page.evaluate("document.querySelector('#resetCue').getBoundingClientRect().bottom <= innerHeight+1"));
   await page.click("#engineStartup");
   await page.waitForSelector('#engineStartup[aria-pressed="true"]');
   await page.click("#pause");
@@ -380,6 +401,7 @@ try {
   running = false;
   app = await launch();
   await page.goto(app.url);
+  await page.click("#accountToggle");
   await page.getByText("Paused", { exact: true }).waitFor();
   await page.getByText("Ollama / Models available").waitFor();
   assert(running);
@@ -431,6 +453,7 @@ try {
     /select your models again/i,
   );
   assert.equal(await theme(), accent);
+  await page.click("#accountToggle");
   await page.click("#revoke");
   await page.waitForSelector("#pair");
   assert.equal(await theme(), original);

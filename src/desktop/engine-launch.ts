@@ -57,8 +57,9 @@ export function installedEngines(launcherMs: number): Launcher {
     available,
     start(name) {
       const file = programs[name];
-      if (!file || !available(name)) throw Error("Engine unavailable");
-      const url = new URL(endpoint(catalog[name].port));
+      const port = catalog[name]?.port;
+      if (!file || !port || !available(name)) throw Error("Engine unavailable");
+      const url = new URL(endpoint(port));
       const args =
         name === "ollama"
           ? ["serve"]

@@ -5,7 +5,7 @@ export function definitions() {
   const dir = join(import.meta.dir, "../../engines");
   const definition = z.strictObject({
     label: z.string().regex(/^[a-zA-Z0-9 .+_-]+$/),
-    port: z.int().min(1).max(65535),
+    port: z.int().min(1).max(65535).nullable(),
   });
   const result: Record<string, z.infer<typeof definition>> = {};
   for (const file of readdirSync(dir).sort()) {

@@ -320,3 +320,35 @@ body:not(.native) :is(#minimize, #maximize, #quit svg),
 .native #spotlight {
   top: 3.25rem;
 }
+
+#accountToggle {
+  justify-self: start;
+  align-self: center;
+}
+#accountSettings { grid-column: -2 / -1; }
+#local, #shareStep { scroll-margin-top: 5rem; }
+#shareStep {
+  padding: var(--gap);
+  border-left: 3px solid var(--brand);
+  background: var(--wash);
+}
+#shareStep p { color: var(--paper); }
+#shareStep:focus-visible { outline: 2px solid var(--highlight); }
+#shareBar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space);
+  padding: var(--space);
+  background: var(--canvas);
+  border-top: var(--frame);
+}
+#shareBar p { flex: 1 1 12rem; }
+@media (min-height: 26rem) {
+  #shareBar {
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+  }
+  #models label { scroll-margin-bottom: 8rem; }
+}

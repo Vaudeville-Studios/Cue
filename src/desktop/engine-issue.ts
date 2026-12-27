@@ -1,5 +1,8 @@
 import { z } from "zod";
 const reasons = {
+  empty: "The model stopped with no reply text. Check stop sequences and the chat template before trying another swipe.",
+  empty_limit: "The model reached its output limit with no reply text. Increase the output budget or reduce reasoning.",
+  filtered: "The engine filtered the reply and returned no reply text.",
   offline:
     "Could not reach the engine. Check that it is running on the saved port.",
   request_size:

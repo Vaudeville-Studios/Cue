@@ -5,7 +5,8 @@ import { renderComputer, nickname } from "./computer";
 import { applyAccent } from "./theme";
 import { pairingCode } from "./pairing-code";
 import { engineLabel } from "../src/shared/catalog";
-import { el } from "./elements";
+import { guideSharing } from "./sharing";
+import { el, setText } from "./elements";
 import { renderActivity } from "./activity";
 import { renderProfiles, renderEngines, readProfile } from "./engines";
 // Local controls only. Type imports disappear when embedding this module.
@@ -50,14 +51,13 @@ function selection() {
 }
 function validate() {
   document.querySelector<HTMLButtonElement>("#update")!.disabled = snapshot?.downloading !== false;
-  el("updateStatus").textContent = snapshot?.updateStatus ?? "";
+  setText("updateStatus", snapshot?.updateStatus ?? "");
   const selected = selection(), count = selected.length;
   const local = limits();
   const remote = snapshot?.relayLimits;
   const active = remote ? effective(local, remote) : local;
   const limited = budgetKeys.filter((k) => remote && local[k] > remote[k]);
-  el("effective").textContent =
-    limited.length && remote
+  setText("effective", limited.length && remote
       ? "Effective after applying / " +
         limited
           .map(
@@ -70,7 +70,7 @@ function validate() {
           .join(" / ")
       : remote
         ? "Your limits fit this relay."
-        : "Relay limits will appear when connected.";
+        : "Relay limits will appear when connected.");
   const maxModels = active.maxModels;
   const hint =
     !snapshot?.account || snapshot.unconfirmed
@@ -96,9 +96,9 @@ function validate() {
     : !changed ? (online ? "Sharing "+count+(count===1?" model":" models") : snapshot!.state)
     : shared.length ? "Apply changes" : "Share selected models";
   el("interrupt").hidden = !shared.length || !changed;
-  el("hint").textContent = applying ? "Updating sharing..." : shareError || hint || (!changed
+  setText("hint", applying ? "Updating sharing..." : shareError || hint || (!changed
     ? (online ? (snapshot?.preferenceWarning || "Changes applied. Sharing with a maximum of "+snapshot!.limit+" output tokens.") : "Waiting for a connection. "+snapshot!.state)
-    : shared.length ? "Changes have not been applied." : "");
+    : shared.length ? "Changes have not been applied." : count + " selected. Ready to share."));
 }
 function paired(data: Snapshot) {
   return !!data.account && !data.unconfirmed;
@@ -154,9 +154,9 @@ function render(data: Snapshot) {
     JSON.stringify(rows.map(({ name, port }) => [name, port]));
   if (!snapshot || profiles(snapshot.engines) !== profiles(data.engines))
     renderProfiles(data, act);
-  el("workload").textContent = data.counts
+  setText("workload", data.counts
     ? data.counts.active + " running / " + data.counts.waiting + " waiting"
-    : "";
+    : "");
   el("servers").hidden = !!data.shared.length;
   const reset =
     !snapshot ||
@@ -174,13 +174,14 @@ function render(data: Snapshot) {
   if (JSON.stringify(snapshot?.recent) !== JSON.stringify(data.recent))
     renderActivity(data.recent);
   renderComputer(data, waiting, snapshot);
+  const justPaired = !!snapshot && !paired(snapshot) && paired(data);
   snapshot = data;
   if (data.account) {
     waiting = false;
     claim = undefined;
     el("code").textContent = "";
   }
-  el("account").textContent = data.account
+  setText("account", data.account
     ? data.platform + " / " + data.account
     : claim
       ? claim.confirmed
@@ -192,14 +193,14 @@ function render(data: Snapshot) {
           " minutes."
         : data.browserPairing
           ? "Pair here in your browser, or use a code on another device."
-          : "Get a code to connect this computer.";
+          : "Get a code to connect this computer.");
   el("pair").hidden = !!data.account;
   el("pairBrowser").hidden =
     !!data.account || !data.browserPairing || waiting;
-  el("preferences").textContent = data.preferenceWarning;
-  el("pair").textContent = waiting
+  setText("preferences", data.preferenceWarning);
+  setText("pair", waiting
     ? "Replace pairing code"
-    : "Get pairing code";
+    : "Get pairing code");
   showComparison(claim,waiting);
   el("revoke").hidden = !data.account;
   el("disableKey").hidden = !data.appEnabled && !data.appCleanup;
@@ -211,46 +212,43 @@ function render(data: Snapshot) {
     el("account").textContent =
       "Pairing could not be confirmed. Disconnect and revoke, then request a new code.";
   if (!data.account) el("api").textContent = "";
-  el("closing").textContent = data.trayAvailable
+  setText("closing", data.trayAvailable
     ? `Minimize to keep sharing. Closing this window stops ${appName}.`
-    : `System tray unavailable. Closing the window stops ${appName}.`;
+    : `System tray unavailable. Closing the window stops ${appName}.`);
   el("engineStartup").hidden = data.engineStartup === undefined;
   el("engineStartup").setAttribute(
     "aria-pressed",
     String(!!data.engineStartup),
   );
-  el("engineStartup").textContent =
-    `Start saved engines when ${appName} opens / ` +
-    (data.engineStartup ? "On" : "Off");
+  setText("engineStartup", `Start saved engines when ${appName} opens / ` +
+    (data.engineStartup ? "On" : "Off"));
   el("startup").hidden = data.startup === undefined;
   el("startup").setAttribute("aria-pressed", String(!!data.startup));
-  el("startup").textContent = data.startup
+  setText("startup", data.startup
     ? "Open at Windows sign-in / On"
-    : "Open at Windows sign-in / Off";
-  el("headline").textContent = headline(data,waiting,claim);
-  el("platform").textContent = data.account
+    : "Open at Windows sign-in / Off");
+  setText("headline", headline(data,waiting,claim));
+  setText("platform", data.account
     ? data.unconfirmed ? "Verification required" : "Connected account"
-    : "Connect an account";
+    : "Connect an account");
   const status =
     !data.account && data.state === "Paused"
       ? "Not paired"
-      : data.state;
+      : paired(data) && data.state === "Paused" && !data.remembered.length ? "Paired" : data.state;
   if (el("state").textContent !== status) el("state").textContent = status;
   el("state").dataset.active = String(
     ["Online", "Generating"].includes(status),
   );
   const connected = paired(data);
-  el("modelTitle").textContent =
-    connected && data.models.length ? "Choose models" : "Local engines";
+  setText("modelTitle", connected && data.models.length ? "Choose models" : "Local engines");
   el("models").hidden = !data.engines.length || !connected;
   el("help").hidden = !connected || !data.models.length;
   el("activity").hidden =
     !connected || (!data.shared.length && !data.recent.length);
   const page = el("relay").dataset.page;
-  el("relay").textContent =
-    page?.startsWith("https") ? decodeURIComponent(page) : data.url;
+  setText("relay", page?.startsWith("https") ? decodeURIComponent(page) : data.url);
 
-  el("shared").textContent = data.shared.length
+  setText("shared", data.shared.length
     ? "Enabled for " +
       data.shared.map((id) => modelParts(id).join(" / ")).join(", ") +
       " / " +
@@ -268,11 +266,12 @@ function render(data: Snapshot) {
           ? "Finish reconnecting before sharing."
           : data.remembered.length
             ? "Sharing is paused. Review your saved selection before resuming."
-            : "Select a model and choose Share selected models.";
+            : "Select a model and choose Share selected models.");
   el("pause").hidden = !data.shared.length;
   el("cancel").hidden = data.state !== "Generating";
   el("sharing").hidden =
     !connected || (!data.models.length && !data.shared.length);
+  guideSharing(data, connected, justPaired);
   validate();
 }
 async function request<T>(op: Operation, fields: object = {}): Promise<T> {
@@ -398,7 +397,14 @@ async function act(
         el("code").textContent = "Code expired or unavailable. Choose Get pairing code to try again.";
       }
     }
-    render(data);
+    if (op !== "status" || waiting || claim || JSON.stringify(data) !== JSON.stringify(snapshot)) {
+      // A status refresh can resize activity and sharing above the user's settings.
+      const settings = el("startupSettings");
+      const top = settings.getBoundingClientRect().top;
+      const keep = op === "status" && scrollY > 0 && top < innerHeight && !waiting;
+      render(data);
+      if (keep) window.scrollBy(0, settings.getBoundingClientRect().top - top);
+    }
     if (el("err").dataset.poll === "true") el("err").textContent = "";
   } catch {
     el("err").dataset.poll = String(op === "status");
@@ -427,7 +433,7 @@ async function act(
     applying=false;
     busy = false;
     controls.forEach((b) => (b.disabled = false));
-    if (!stopped) validate();
+    if (!stopped && op !== "status") validate();
     if (queued) {
       const next = queued;
       queued = undefined;

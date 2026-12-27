@@ -13,7 +13,7 @@ export const fields = {
 };
 export type Budget = Record<keyof typeof fields, number>;
 export const defaults: Budget = {
-  seconds: 120,
+  seconds: 300,
   parallel: 1,
   queued: 2,
   requestKiB: 512,

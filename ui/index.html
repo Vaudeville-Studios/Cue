@@ -50,7 +50,8 @@
             <h2>%%icon:Pair%%<span id="platform">Connect an account</span></h2>
             <p id="relay" data-page="%%pairingPage%%"></p>
           </div>
-          <div class="content">
+          <button id="accountToggle" aria-expanded="true" aria-controls="accountSettings" hidden>Account settings</button>
+          <div class="content" id="accountSettings">
             <div id="computerInfo" hidden>
               <b id="studioName"></b>
               <form id="nameForm" hidden>
@@ -142,15 +143,21 @@
                 </details>
               </div>
             </details>
+            <div id="shareStep" tabindex="-1" hidden>
+              <strong id="shareTitle"></strong>
+              <p id="shareGuide"></p>
+            </div>
             <div id="models" hidden>Looking for running engines...</div>
             <p id="help" hidden>
               Chat sends messages. Text sends a role-labeled prompt to a completions server. Only checked models are shared.
             </p>
-            <div id="sharing" hidden>
+            <div id="shareBar" hidden>
               <button id="start" class="primary" disabled>
                 Share selected models
               </button>
               <p id="hint" role="status"></p>
+            </div>
+            <div id="sharing" hidden>
               <details id="advanced">
                 <summary>%%icon:Limits%%Generation limits</summary>
                 <p>

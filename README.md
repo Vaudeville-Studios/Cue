@@ -77,9 +77,15 @@ You'll need a RoleCall account and a text model running in an app like **Ollama*
 4. **Start sharing.** Select a model. Start with **Chat** unless your model needs **Text** completion. Choose **Share selected models** and wait for RoleCall to list the model under **Connected**.
 5. **Open a scene.** In the model picker, choose **Cue** in the provider row, select your model and send a message. Check **Recent activity** in Cue to see how it went.
 
+### Using another model server
+
+For [KoboldCpp](https://github.com/LostRuins/koboldcpp), choose **KoboldCpp** and check the port (usually 5001). For an unlisted server, choose **Custom OpenAI-compatible** and enter its local API port. For example, if the server shows `http://127.0.0.1:8000/v1`, enter `8000`. Cue needs model listing and streaming chat or text completions.
+
 ## While you play
 
 Keep your computer awake and Cue running. Minimize Cue to keep sharing. Closing the window stops Cue. Each time you open it, sharing starts paused.
+
+Cue allows five minutes per request by default, including queue time and loading the model. Existing saved limits stay in place. Check **Generation limits** for the effective relay limit. If a first reply times out, load the model in your engine before sending a message.
 
 - **Pause sharing** stops requests and keeps your pairing. While paused, use the pen beside an engine to edit it or the trash can to remove it.
 - **Disconnect and revoke** unlinks this computer. You'll need to pair again to use it.

@@ -31,6 +31,13 @@ const job = chat.parse({
 });
 const end = 'data: {"choices":[{"finish_reason":"stop"}]}\r\n\r\n';
 const text = 'data: {"choices":[{"delta":{"content":"ok"}}]}\r\n\r\n';
+test("a stop with no visible answer is not a completed reply", async () => {
+  for (const body of [end, text.replace("ok", "  ") + end]) {
+    const engine = await fixture(body);
+    await expect(engine.generate(job, new AbortController().signal, async () => {}))
+      .rejects.toThrow(/no reply text/i);
+  }
+});
 test("rejects extra text after finish and multiple choices", async () => {
   for (const body of [end + text, text + 'data: {"choices":[{},{}]}\n\n' + end])
     await expect(

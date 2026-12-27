@@ -27,7 +27,7 @@ test("credential isolation and aggregation across configured engines", async () 
       expect(url.pathname).toBe("/v1/chat/completions");
       expect(chat.parse(JSON.parse(String(init?.body))).model).toBe("same");
       return new Response(
-        'data: {"choices":[{"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n',
+        'data: {"choices":[{"delta":{"content":"ok"},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n',
       );
     },
     { preconnect: fetch.preconnect },
@@ -35,10 +35,12 @@ test("credential isolation and aggregation across configured engines", async () 
   const a = adapters(fake);
   await a.local.restore(vault);
   expect(a.local.list()).toEqual([]);
-  await a.local.update("ollama", { engine: "ollama", port: catalog.ollama.port });
+  const port = catalog.ollama.port;
+  if (!port) throw Error("Missing Ollama default port");
+  await a.local.update("ollama", { engine: "ollama", port });
   const before = stored;
   await expect(
-    a.local.update("mlx", { engine: "mlx", port: catalog.ollama.port }),
+    a.local.update("mlx", { engine: "mlx", port }),
   ).rejects.toThrow();
   expect(stored).toBe(before);
   for (const [i, engine] of names.entries())

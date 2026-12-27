@@ -178,7 +178,12 @@ export function adapters(
       stream_options: { include_usage: true },
     });
     if (Buffer.byteLength(payload) > requestKiB * KiB) fail("request_size");
-    const output = raw ? transcriptWriter(write, sampling?.stop) : undefined;
+    let visible = false;
+    const forward = (text: string) => {
+      if (text.trim()) visible = true;
+      return write(text);
+    };
+    const output = raw ? transcriptWriter(forward, sampling?.stop) : undefined;
     const res = await call(engine, raw ? "/completions" : "/chat/completions", {
       method: "POST",
       signal,
@@ -227,12 +232,13 @@ export function adapters(
         text += raw ? choice.text! : (choice.delta?.content ?? "");
         if (choice.finish_reason) reason = choice.finish_reason;
       }
-      if (text) await (output ?? write)(text);
+      if (text) await (output ?? forward)(text);
       if (done) break;
     }
     signal.throwIfAborted();
     if (!reason) return fail("incomplete");
     if (output) await output("", true);
+    if (!visible) fail(reason === "length" ? "empty_limit" : reason === "content_filter" ? "filtered" : "empty");
     return { reason, usage: stats };
   }
   return { discover, generate, local };
