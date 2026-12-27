@@ -106,7 +106,7 @@ async function run() {
     };
     const command = terminal(service, secret, remember);
     try {
-      console.log(brand.name + " / " + (RELAY_ORIGIN || "Discovery only"));
+      console.log(brand.name + " / " + RELAY_ORIGIN);
       console.log(
         remember
           ? "System vault enabled. Restarts stay paused."

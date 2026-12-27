@@ -58,7 +58,7 @@ See [Railway setup](../deploy/RAILWAY.md). The relay started with the required v
 
 | Symptom | Check |
 | --- | --- |
-| Discovery only | Install a build configured for the platform. The default canary cannot pair. |
+| Discovery only | Rebuild an old checkout using the Git instructions in the README. |
 | Engine offline or empty | Start the local server, load a text model, enable its compatible API and rescan. Discovery uses default IPv4 loopback ports. Custom ports, authentication and unsupported engines require more integration. |
 | Card selected but generation stops | Confirm chat streaming and usage support, loaded context, memory, local output budget, relay limits and model availability. A model list alone does not prove compatibility or GPU execution. |
 | Missing pairing code | Sign in first and enter the current code manually. Expired and claimed codes cannot be reused. Compare the account on both screens. |

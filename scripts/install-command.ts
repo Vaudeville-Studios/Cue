@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { brand } from "../src/shared/brand";
@@ -21,8 +21,7 @@ if (!existsSync(target))
 
 const bin = join(process.env.BUN_INSTALL || join(homedir(), ".bun"), "bin");
 const file = join(bin, windows ? "cue.cmd" : "cue");
-if (!existsSync(bin))
-  throw Error("Set BUN_INSTALL to your Bun installation folder.");
+mkdirSync(bin, { recursive: true });
 if (windows && /[^\x20-\x7e]/.test(target))
   throw Error(
     "For the Windows command, use a checkout path with ASCII characters.",

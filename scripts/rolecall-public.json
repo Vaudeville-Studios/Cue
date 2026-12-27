@@ -1,0 +1,8 @@
+{
+  "CUE_PAIRING_ORIGIN": "https://rolecallstudios.com",
+  "BRIDGE_URL": "https://cue-relay-production.up.railway.app",
+  "CUE_UPDATE_PUBLIC": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA1dWCERwQcWPHRM9TLSS4UsXlDX+0GtEC7hcSDb/GiXo=\n-----END PUBLIC KEY-----\n",
+  "CUE_INVENTORY_PUBLIC": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE6RPAwpamm/IK0b8NLs6usIz7aQwjJh1thJweBEXpw34zSMPUUdcZDENVLKKGfiCzNha0dBPLbLYmJ262ZPwwyA==",
+  "CUE_GENERATION_PUBLIC": "MCowBQYDK2VwAyEAZiIKs3IzAovotuGuibnS163nkioQvi60AHtSLhzvrk8=",
+  "CUE_UPDATE_REPO": "Vaudeville-Studios/Cue"
+}

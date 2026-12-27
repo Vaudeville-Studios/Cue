@@ -103,8 +103,6 @@ export function terminal(
           service.cancel();
           return "Cancellation requested.";
         case "pair": {
-          if (!s.url)
-            return "Discovery build. Pairing requires a platform build.";
           if (s.account) return "Already paired. Revoke before pairing again.";
           pending = undefined;
           const result = await service.execute({ op });

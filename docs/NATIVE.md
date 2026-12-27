@@ -12,7 +12,7 @@ On Ubuntu install libgtk-3-0, libwebkit2gtk-4.1-0, libayatana-appindicator3-1, l
 
 ## Reproducible local checks
 
-Install Node 22 or later and Bun 1.4.2. From the repository root run the following with relay environment variables unset for a discovery build. First build downloads the Electrobun toolchain. Linux browser dependency setup may need administrator rights on a build machine. Run Cue as a normal user.
+Run `bun run setup` with Bun 1.4.2 to build with RoleCall pairing. Install Node 22 or later for development checks. Only the browser tests and design tools need Playwright browsers. The following commands cover development and testing. First build downloads the Electrobun toolchain. Linux browser dependency setup may need administrator rights on a build machine. Run Cue as a normal user.
 
 ```sh
 bun install --frozen-lockfile

@@ -4,11 +4,6 @@ on:
     branches: ['**']
   pull_request:
   workflow_dispatch:
-    inputs:
-      public_settings:
-        description: "Optional JSON of public desktop configuration. Never supply secrets."
-        type: string
-        default: "{}"
 permissions:
   contents: read
 jobs:
@@ -27,16 +22,24 @@ jobs:
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
           bun-version: 1.4.2
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-0 libayatana-appindicator3-1 librsvg2-2 libsecret-1-0
+      - name: Test Git setup without Playwright browsers
+        shell: bash
+        run: |
+          bun run setup
+          test ! -d node_modules/playwright
+          test ! -d node_modules/typescript
+          if [[ "$RUNNER_OS" != Windows ]]; then test ! -d node_modules/resedit; fi
+        env:
+          BUN_INSTALL: ${{ runner.temp }}/cue-setup
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
       - run: bun install --frozen-lockfile
       - run: bunx playwright install --with-deps chromium --only-shell
-      - if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-0 libayatana-appindicator3-1 librsvg2-2 libsecret-1-0
       - if: runner.os != 'Windows'
         run: bunx playwright install --with-deps webkit
-      - run: bun run build:dev
       - run: bun run verify:ci
       - run: bun run check:ui
       - if: runner.os != 'Windows'
@@ -46,13 +49,6 @@ jobs:
         working-directory: sdk
       - run: node scripts/sdk-smoke.mjs
       - run: bun run package
-        env:
-          CUE_UPDATE_REPO: ${{ fromJSON(inputs.public_settings || '{}').CUE_UPDATE_REPO }}
-          CUE_UPDATE_PUBLIC: ${{ fromJSON(inputs.public_settings || '{}').CUE_UPDATE_PUBLIC }}
-          CUE_PAIRING_ORIGIN: ${{ fromJSON(inputs.public_settings || '{}').CUE_PAIRING_ORIGIN }}
-          BRIDGE_URL: ${{ fromJSON(inputs.public_settings || '{}').BRIDGE_URL }}
-          CUE_INVENTORY_PUBLIC: ${{ fromJSON(inputs.public_settings || '{}').CUE_INVENTORY_PUBLIC }}
-          CUE_GENERATION_PUBLIC: ${{ fromJSON(inputs.public_settings || '{}').CUE_GENERATION_PUBLIC }}
       - run: bun run package:cli
 
       - name: Create SPDX inventory for the build
