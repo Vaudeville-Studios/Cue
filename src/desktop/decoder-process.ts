@@ -5,8 +5,11 @@ import { dirname } from "node:path";
 import { reply, type StartDecoder } from "./decoder";
 import { maxPacket, packets } from "./decoder-wire";
 
-export function isolatedDecoder(script: string): StartDecoder {
-  return async (raw, signal) => {
+export function isolatedDecoder(script: string) {
+  const active = new Map<() => void, Promise<void>>();
+  let stopped = false;
+  const start: StartDecoder = async (raw, signal) => {
+    if (stopped) throw Error("Worker service closed");
     signal.throwIfAborted();
     const profile = workerProfile();
     const spawn = () =>
@@ -44,6 +47,9 @@ export function isolatedDecoder(script: string): StartDecoder {
       void Promise.resolve(child.stdin.end()).catch(() => {});
       void responses.return(undefined).catch(() => {});
     }
+    active.set(close, exited);
+    const remove = () => active.delete(close);
+    void exited.then(remove, remove);
     signal.addEventListener("abort", close, { once: true });
     const startup = setTimeout(close, 5000);
     try {
@@ -98,4 +104,11 @@ export function isolatedDecoder(script: string): StartDecoder {
       },
     };
   };
+  return Object.assign(start, {
+    async shutdown() {
+      stopped = true;
+      for (const close of active.keys()) close();
+      await Promise.allSettled(active.values());
+    },
+  });
 }

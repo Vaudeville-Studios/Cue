@@ -1,4 +1,4 @@
-﻿# Native desktop handoff
+# Native desktop handoff
 
 Build each preview on the target OS. [Electrobun platform guide](https://docs.electrobun.dev/electrobun/guides/cross-platform-development/) and [Bun credential stores](https://bun.com/docs/runtime/secrets) describe runtime requirements. Cue's native support matrix remains provisional until the packaged app passes the checks below.
 
@@ -43,3 +43,7 @@ On Windows the tray icon opens a native popup in a separate worker. Confirm the 
 5. Close the window with and without tray support and verify the same shutdown behavior.
 
 Windows, macOS and Linux packaging passed for the 0.1.2 preview. Native installation and operating-system behavior still need the checks above.
+
+## Engine worker checks
+
+On a clean native build, run `bun test tests/worker-isolation.test.ts tests/decoder.test.ts tests/engine.test.ts` after setup. The integration tests use a synthetic loopback engine for every catalog profile and both completion modes. Test real vendor applications separately. After `bun run package`, run `bun scripts/check-package.ts` to unpack the desktop archive and exercise the bundled helper. Run the terminal artifact with `--check-isolation` too. Test a real install and shutdown separately. See [engine worker boundaries](../.github/SECURITY.md#engine-workers).

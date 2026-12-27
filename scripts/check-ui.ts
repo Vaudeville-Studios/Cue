@@ -1,3 +1,4 @@
+import { observeAccent } from "./check-accent";
 import { catalog } from "../src/shared/catalog";
 import { brand } from "../src/shared/brand";
 import {
@@ -248,6 +249,7 @@ try {
   const original = await theme();
   assert.notEqual(original, accent);
   await page.emulateMedia({ reducedMotion: "no-preference" });
+  const checkTransition = await observeAccent(page,original,accent);
   await page.click("#approve");
   await page.waitForSelector("#accountToggle");
   assert(await page.isHidden("#revoke"));
@@ -256,9 +258,7 @@ try {
   assert(await page.evaluate("document.activeElement.id === 'shareStep'"));
   await page.click("#accountToggle");
   await page.waitForSelector("#revoke");
-  await page.waitForSelector("html[data-tinted]");
-  assert.notEqual(await theme(), original);
-  assert.notEqual(await theme(), accent);
+  await checkTransition();
   await page.waitForSelector('html[style*="' + accent + '"]');
   assert.equal(await theme(), accent);
   assert.equal(await page.evaluate('getComputedStyle(document.querySelector("#mark path:last-child")).fill'), "rgb(81, 81, 255)");

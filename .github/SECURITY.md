@@ -47,15 +47,19 @@ See the [privacy and retention map](../docs/PRIVACY.md), [protocol](../docs/PROT
 
 The desktop build listens for local controls on 127.0.0.1:37641. Fork identifiers use an ephemeral loopback port. POST requires the expected host and a random per-launch capability delivered by URL fragment and held in webview session storage. The origin must match. When WebView2 omits Origin, Cue requires same-origin fetch metadata and the exact local page URL as the referer. Local malware or tools with access to webview storage could obtain this capability. Closing to the tray keeps the service live until pause, revocation or quit. No webview heartbeat is required. An interrupted approval can leave a provisional credential. It permits revocation and cannot start sharing or issue app keys through Cue. The remote socket exposes no control routes. Local engines are trusted. A process on their ports could see prompts. Check cloud execution and disable it in the engine if required.
 
-### Desktop reply decoder (source builds)
+### Engine workers
 
-The desktop starts one decoder subprocess per generation before contacting the configured engine. Only the mode and batches of engine response lines go to the decoder. Replies can include sensitive chat text. The parent checks the decoded fields, packet size and time budget. If startup or decoding fails, the request stops. The desktop never retries in process. The terminal still uses the same parser in process.
+The desktop and terminal launch a fresh helper for each model listing and each generation. The helper must activate its OS restrictions and acknowledge readiness before Cue sends data. A missing or failed helper stops that operation. There is no in-process fallback.
+
+A discovery worker reads the local engine's model list. A generation worker receives the messages for one job, prepares Chat messages or a Text prompt and parses streaming replies. This data can contain private text. Cue uses separate pipes with a 32 MiB packet ceiling, a five-second startup deadline and a five-second deadline per exchange. The parent checks returned fields and enforces the selected engine, model, mode, sampling options and size limits. Workers have no command for opening a URL, changing settings, requesting a credential or running a program.
 
 - On Windows a per-job AppContainer requests zero capabilities. The launcher limits the job to one process and 512 MiB, blocks child creation and passes only standard handles. The container has access to its own storage and resources Windows makes available to AppContainers.
 - On Linux the worker requires libseccomp.so.2. It installs a synchronized syscall allowlist before acknowledging readiness. Existing pipes remain usable. The policy denies opening new files, creating sockets and launching processes.
 - The macOS build applies App Sandbox to the helper with no network or personal file entitlements. It also sets the process count limit to zero. Native tests must pass before shipping.
 
-These controls apply to the reply parser only. The desktop still handles job verification, decryption, engine connections, credentials and user controls. It trusts the installed worker bundle and runtime. A separate process alone cannot protect these resources from code running with the same user permissions. Test each packaged target before making release claims.
+The native host remains trusted and runs with the user's privileges. It verifies requests, decrypts messages, holds credentials, manages the UI, starts supported local programs and owns relay and engine connections. Only the host attaches the configured engine key. It allows GET /v1/models and POST /v1/chat/completions or /v1/completions on the configured IPv4 loopback port. Worker isolation cannot protect against a compromised host, replacement of installed files or a malicious model server. An engine that Cue starts is a separate program with its own permissions. macOS workers can use their app container, which can persist between invocations.
+
+The native test uses a separate probe with the same restrictions to check a private file read, an outside write, a child launch and a network attempt. CI also runs the packaged helper on synthetic data. These checks cover specific operations and do not establish complete system isolation.
 
 ### Local storage and startup
 

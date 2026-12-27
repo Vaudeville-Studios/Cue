@@ -84,7 +84,10 @@ export async function desktop(...args: Parameters<typeof cueService>) {
       if (busy) return new Response(null, { status: 409 });
       busy = true;
       try {
-        return Response.json(await execute(await readJson(req,policy.controlKiB*KiB)));
+        const command = await readJson(req, policy.controlKiB * KiB);
+        // Authenticated scans run in batches. Keep the shorter timeout for incoming data.
+        server.timeout(req, 120);
+        return Response.json(await execute(command));
       } catch {
         return Response.json(
           {

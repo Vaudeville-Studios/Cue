@@ -28,11 +28,8 @@ declare const PAIRING_ORIGIN: string;
 
 async function launch() {
   const policy = readDesktopPolicy(paths.userData);
-  const engines = adapters(
-    undefined,
-    policy,
-    isolatedDecoder(join(RESOURCES_FOLDER, "app", workerName)),
-  );
+  const workers = isolatedDecoder(join(RESOURCES_FOLDER, "app", workerName));
+  const engines = adapters(undefined, policy, workers);
   await engines.local.restore(vault("local-engines"));
   const tray = new Tray({
     title: brand.name,
@@ -70,7 +67,7 @@ async function launch() {
       try {
         shutdown?.();
       } finally {
-        quit();
+        void Promise.race([workers.shutdown(), Bun.sleep(2000)]).finally(() => quit());
       }
     },
     trayAvailable: () => tray.visible,

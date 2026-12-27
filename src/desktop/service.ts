@@ -95,11 +95,12 @@ export async function cueService(
   let modelStates: Record<string, string> = {};
   let engines: Snapshot["engines"] = [];
   async function scan() {
+    const deadline = AbortSignal.any([stop.signal, AbortSignal.timeout(90000)]);
     const inventory = await Promise.all(
       engine.local.list().map(async ({ name, port }) => ({
         name,
         port,
-        ...(await engine.discover(name, stop.signal)),
+        ...(await engine.discover(name, deadline)),
       })),
     );
     modelStates = Object.assign({}, ...inventory.map((r) => r.modelStates));

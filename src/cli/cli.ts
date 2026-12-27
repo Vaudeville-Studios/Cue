@@ -79,7 +79,12 @@ async function withWorker(
         flag: "wx",
       });
     }
-    await action(isolatedDecoder(executable));
+    const workers = isolatedDecoder(executable);
+    try {
+      await action(workers);
+    } finally {
+      await workers.shutdown();
+    }
   } finally {
     rmSync(dir, { recursive: true, force: true, maxRetries: 4 });
   }

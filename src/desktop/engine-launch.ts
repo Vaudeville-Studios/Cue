@@ -3,7 +3,7 @@ import { spawn } from "node:child_process";
 import { lstatSync } from "node:fs";
 import { homedir } from "node:os";
 import { posix, win32 } from "node:path";
-import { endpoint } from "./engine";
+import { endpoint } from "./loopback";
 import { catalog, type Engine } from "../shared/catalog";
 
 export type Launcher = {

@@ -1,3 +1,4 @@
+import { direct } from "../src/desktop/loopback";
 import { join } from "node:path";
 import { workerName } from "../src/desktop/worker-name";
 import { isolatedDecoder } from "../src/desktop/decoder-process";
@@ -216,4 +217,15 @@ test("the local engine dispatch accepts only the text generation contract", asyn
     await expect(engine.generate(invalid,new AbortController().signal,async()=>{})).rejects.toThrow();
   }
   expect(calls).toBe(0);
+});
+
+test("local transport allows only the three engine routes with their assigned methods", async () => {
+  let calls = 0;
+  const server = Bun.serve({hostname:"127.0.0.1",port:0,fetch(){calls++; return new Response(null,{status:404})}});
+  try {
+    for (const [method,path] of [["POST","/v1/models"],["GET","/v1/chat/completions"],["DELETE","/v1/completions"],["GET","/v1/models?download=1"],["GET","/admin"]]) {
+      await expect(direct(server.url.origin+path,{method})).rejects.toThrow();
+    }
+    expect(calls).toBe(0);
+  }finally{server.stop(true)}
 });

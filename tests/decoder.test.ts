@@ -174,3 +174,13 @@ test("changing a profile during worker startup prevents forwarding a pending pro
   ).rejects.toThrow();
   expect(sent).toBe(false);
 });
+
+test("shutdown closes a live worker and rejects late launches", async () => {
+  const workers = isolatedDecoder(worker),
+    signal = AbortSignal.timeout(4000);
+  const parser = await workers(false, signal);
+  await workers.shutdown();
+  await expect(parser.decode(["data: [DONE]"])).rejects.toThrow();
+  await expect(workers(false, signal)).rejects.toThrow();
+  await parser.close();
+});

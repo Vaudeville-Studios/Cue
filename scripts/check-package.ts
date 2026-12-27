@@ -5,7 +5,9 @@ import { workerName } from "../src/desktop/worker-name";
 import { isolatedDecoder } from "../src/desktop/decoder-process";
 import { checkWorker } from "../src/desktop/check-worker";
 
-const packages = [...new Bun.Glob("artifacts/stable-*-Cue*.tar.zst").scanSync(".")];
+const packages = [
+  ...new Bun.Glob("artifacts/stable-*-Cue*.tar.zst").scanSync("."),
+];
 if (packages.length !== 1) throw Error("Expected one desktop archive");
 const bundle = Bun.file(packages[0]);
 const dir = mkdtempSync(join(tmpdir(), "cue-package-"));

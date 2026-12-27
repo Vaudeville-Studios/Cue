@@ -5,7 +5,13 @@ import { applySamplers, type Sampling } from "./samplers";
 import { stops, transcriptWriter } from "./text-completion";
 import { localDefaults } from "./desktop-policy";
 import { defaults, KiB } from "../shared/limits";
-import { direct, type EngineRequest, type EngineResponse } from "./loopback";
+import {
+  endpoint,
+  routes,
+  direct,
+  type EngineRequest,
+  type EngineResponse,
+} from "./loopback";
 import {
   chat,
   localId,
@@ -18,7 +24,7 @@ import { z } from "zod";
 import { profiles } from "./profiles";
 import { type Engine } from "../shared/catalog";
 export type { Engine };
-export const endpoint = (port: number) => "http://127.0.0.1:" + port + "/v1";
+
 async function* batches(
   response: EngineResponse,
   maxKiB = defaults.responseKiB,
@@ -52,28 +58,29 @@ export function adapters(
   startDecoder: StartDecoder,
 ) {
   const local = profiles();
-  function call(
-    engine: Engine,
-    path: "/models" | "/chat/completions" | "/completions",
-    init: RequestInit,
-  ) {
+  function call(engine: Engine, path: keyof typeof routes, init: RequestInit) {
     const { port, key } = local.lookup(engine);
     const headers = new Headers(init.headers);
     if (key) headers.set("Authorization", "Bearer " + key);
     return request(endpoint(port) + path, {
       ...init,
+      method: routes[path],
       headers,
       redirect: "error",
     });
   }
   const queue = fifo();
   async function discover(engine: Engine, stop = new AbortController().signal) {
-    const release = await queue.acquire(stop, 2);
+    let release;
     try {
+      release = await queue.acquire(stop, 2);
       stop.throwIfAborted();
       return await inspect(engine, stop);
+    } catch (error) {
+      if (!stop.aborted) throw error;
+      return { models: [] as string[], state: "timeout" as const };
     } finally {
-      release();
+      release?.();
     }
   }
   async function inspect(engine: Engine, stop: AbortSignal) {
@@ -101,6 +108,7 @@ export function adapters(
       receiving = false;
       const latencyMs = Math.round(performance.now() - start);
       const parser = await startDecoder(false, stop).catch(() => null);
+      stop.throwIfAborted();
       if (!parser)
         return { models: [] as string[], state: "isolation" as const };
       let list;
@@ -153,7 +161,7 @@ export function adapters(
       return {
         models: [] as string[],
         state:
-          receiving && signal.aborted
+          stop.aborted || (receiving && signal.aborted)
             ? ("timeout" as const)
             : offline
               ? ("offline" as const)
@@ -209,7 +217,6 @@ export function adapters(
         engine,
         raw ? "/completions" : "/chat/completions",
         {
-          method: "POST",
           signal,
           headers: { "content-type": "application/json" },
           body: payload,

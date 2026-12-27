@@ -2,6 +2,10 @@
 
 Use the executable matching the **GPU computer**, even when connecting from another OS. The file contains the runtime. A graphical desktop, tray, inbound Cue port and separate Bun installation are unnecessary. The machine needs an already running supported inference server or a supported local launcher. Keep the engine listening on loopback. Use a private, unprivileged account and your usual secure SSH connection.
 
+## Check isolation
+
+Run the executable with `--check-isolation` to start the bundled worker and parse a synthetic reply without pairing, starting an engine or opening your saved session. Linux requires libseccomp2. The terminal extracts its helper into a private temporary directory and removes it on normal exit. If your temporary filesystem disallows execution, set `TMPDIR` to a private directory on an executable filesystem for this command and your session. Leave the system mount policy in place.
+
 ## First session
 
 On Windows run `.\Cue-windows-x64.exe` in a terminal. On a Linux x64 host, for example, make the trusted local file executable and start it.

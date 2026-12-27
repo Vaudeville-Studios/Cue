@@ -1,5 +1,12 @@
 import { request } from "node:http";
 
+export const endpoint = (port: number) => "http://127.0.0.1:" + port + "/v1";
+export const routes = {
+  "/models": "GET",
+  "/chat/completions": "POST",
+  "/completions": "POST",
+} as const;
+
 // Bun 1.4 fetch can forward even literal loopback URLs through HTTP_PROXY.
 export type EngineResponse = {
   status: number;
@@ -12,8 +19,14 @@ export type EngineRequest = (
 export const direct: EngineRequest = (url, init) =>
   new Promise((resolve, reject) => {
     const target = new URL(url);
-    if (target.hostname !== "127.0.0.1" || target.protocol !== "http:")
-      throw Error("Local server required");
+    const base = endpoint(Number(target.port || 80));
+    if (
+      !Object.entries(routes).some(
+        ([path, method]) =>
+          url === base + path && (init.method ?? "GET") === method,
+      )
+    )
+      throw Error("Unsupported local engine route");
     const signal = init.signal ?? undefined;
     signal?.throwIfAborted();
     const req = request(
