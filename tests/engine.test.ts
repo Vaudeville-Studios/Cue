@@ -2,6 +2,7 @@ import { configureTestEngines } from "./test-engines";
 import { test, expect } from "bun:test";
 import { trenchcoat } from "../scripts/trenchcoat";
 import { adapters } from "../src/desktop/engine";
+import { engineNames } from "../src/shared/catalog";
 import { chat } from "../src/shared/protocol";
 function fixture(body: string, status = 200) {
   return configureTestEngines(adapters(async () => new Response(body, { status })));
@@ -151,7 +152,8 @@ test("a slow local discovery can be cancelled even after headers", async () => {
   }
 });
 
-test("rehearsal runner works through a local engine profile without a model", async () => {
+test.each(engineNames)("discovers and streams through a %s rehearsal profile", async (name) => {
+  const engine = name + "@rehearsal";
   const { server, model } = trenchcoat();
   try {
     const client = adapters();
@@ -159,12 +161,12 @@ test("rehearsal runner works through a local engine profile without a model", as
       load: async () => null,
       store: async () => {},
     });
-    await client.local.update("ollama@rehearsal", {
-      engine: "ollama@rehearsal",
+    await client.local.update(engine, {
+      engine,
       port: Number(server.url.port),
     });
-    const discovered = await client.discover("ollama@rehearsal");
-    expect(discovered.models).toEqual(["ollama@rehearsal/" + model]);
+    const discovered = await client.discover(engine);
+    expect(discovered.models).toEqual([engine + "/" + model]);
     const pieces: string[] = [];
     const result = await client.generate(
       { ...job, model: discovered.models[0]! },

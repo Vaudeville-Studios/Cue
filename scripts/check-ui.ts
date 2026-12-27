@@ -1,3 +1,4 @@
+import { catalog } from "../src/shared/catalog";
 import { brand } from "../src/shared/brand";
 import {
   readFileSync,
@@ -121,6 +122,10 @@ try {
   assert.equal(await page.evaluate('getComputedStyle(document.querySelector("#engineAction")).display'), "flex");
   await page.getByText("Add an engine", { exact: true }).click();
   assert(await page.locator("#serverFields").isHidden());
+  for (const [name, { port }] of Object.entries(catalog)) {
+    await page.selectOption("#serverChoices", name);
+    assert.equal(await page.inputValue("#serverPort"), String(port));
+  }
   await page.selectOption("#serverChoices", "lmstudio");
   await page.click("#saveServer");
   await page.getByText("LM Studio / Models available").waitFor();
