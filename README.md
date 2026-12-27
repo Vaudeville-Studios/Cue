@@ -1,4 +1,4 @@
-# Cue
+# ![Cue](branding/readme.png)
 
 Use a model on your computer to write replies in [RoleCall](https://rolecallstudios.com). You can play on your phone while your computer runs the model. You choose what to share and when to pause.
 
