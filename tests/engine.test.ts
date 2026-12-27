@@ -2,7 +2,7 @@ import { direct } from "../src/desktop/loopback";
 import { join } from "node:path";
 import { workerName } from "../src/desktop/worker-name";
 import { isolatedDecoder } from "../src/desktop/decoder-process";
-import { configureTestEngines } from "./test-engines";
+import { configureTestEngines, testWorkers } from "./test-engines";
 import { test, expect } from "bun:test";
 import { trenchcoat } from "../scripts/trenchcoat";
 import { adapters } from "./test-engines";
@@ -24,6 +24,26 @@ test("discovery keeps chat candidates and skips explicit remote or embedding ent
   );
   expect(inventory.models).toEqual(["ollama/org/chat:4b"]);
   expect(inventory.modelStates).toEqual({ "ollama/org/chat:4b": "Loaded" });
+});
+test("KoboldCpp 1.127.1 reports loaded models through a nested status", async () => {
+  const id = "koboldcpp/example-Q4_K_M";
+  const client = adapters(async () => Response.json({
+    object: "list",
+    data: [{
+      id, object: "model", created: 1700000000, owned_by: "koboldcpp",
+      status: { value: "loaded" }, permission: [], root: "koboldcpp",
+    }],
+  }), undefined, testWorkers);
+  await client.local.restore({ load: async () => null, store: async () => {} });
+  await client.local.update("koboldcpp", { engine: "koboldcpp", port: 5001 });
+  const inventory = await client.discover("koboldcpp");
+  expect(inventory.state).toBe("ready");
+  expect(inventory.models).toEqual(["koboldcpp/" + id]);
+  expect(inventory.modelStates).toEqual({ ["koboldcpp/" + id]: "Loaded" });
+});
+test("discovery rejects malformed nested status values", async () => {
+  const client = await fixture(JSON.stringify({ data: [{ id: "chat", status: { value: 42 } }] }));
+  expect((await client.discover("ollama")).state).toBe("unavailable");
 });
 test("discovery distinguishes auth errors from missing API routes", async () => {
   expect((await (await fixture("", 401)).discover("ollama")).state).toBe("auth");

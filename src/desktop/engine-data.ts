@@ -12,7 +12,14 @@ const candidate = z.strictObject({
   remote_model: z.string().nullish(),
 });
 export const candidates = z.array(candidate);
-const catalog = z.object({ data: z.array(candidate.strip()) });
+// Normalize KoboldCpp's model status inside the worker, before crossing IPC.
+const listed = candidate.strip().extend({
+  status: z.union([
+    candidate.shape.status,
+    z.strictObject({ value: z.string() }).transform(({ value }) => value),
+  ]),
+});
+const catalog = z.object({ data: z.array(listed) });
 export const messages = chat.shape.messages;
 export const prompt = z.strictObject({ prompt: z.string() });
 export const turns = z.strictObject({ messages });
