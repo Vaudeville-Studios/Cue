@@ -55,6 +55,7 @@ const review = `<aside><small>${brand.publisher} / ${brand.name}</small><h2>Revi
   .join("")}</div></section>
 <section id="other" hidden></section>`;
 let source = html
+  .replaceAll(' nonce="%%nonce%%"', "")
   .replace("<body>", "<body>" + review)
   .replace("</main>", "</main></div>")
   .replace("</style>", style + "</style>")
