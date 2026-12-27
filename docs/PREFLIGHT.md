@@ -1,5 +1,9 @@
 # Cue release readiness
 
+## 0.1.2 desktop preview
+
+The [five desktop packages](https://github.com/Vaudeville-Studios/Cue/releases/tag/v0.1.2-preview) came from [one tagged build](https://github.com/Vaudeville-Studios/Cue/actions/runs/52037447999) at 0de9894. All eight release assets matched their GitHub digests. The Windows installer contains the tray worker. A separate Windows test build dispatched all five menu actions and exited from the hidden state. Clean installation and live pairing remain unverified on these downloads.
+
 ## 0.1.1 desktop preview
 
 [Preview downloads](https://github.com/Vaudeville-Studios/Cue/releases/tag/v0.1.1-preview) are for evaluation. Windows x64 came from f9b79c1. The [macOS and Linux build](https://github.com/Vaudeville-Studios/Cue/actions/runs/52029680060) used c00ee93 for both x64 and ARM64. Only the workflow changed between those commits. The five ZIP files match their GitHub asset digests. Source tests and headless browser checks passed. No native installation or live pairing was verified on these packages.

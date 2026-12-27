@@ -10,24 +10,24 @@ Install Cue on the computer that runs your model. You can use RoleCall on anothe
 
 **Before you download**, sign in and [check your access to Cue](https://rolecallstudios.com/cue). Pairing is currently limited to approved accounts. Installing Cue won't unlock access.
 
-### Download the [0.1.1 desktop preview](https://github.com/Vaudeville-Studios/Cue/releases/tag/v0.1.1-preview)
+### Download the [0.1.2 desktop preview](https://github.com/Vaudeville-Studios/Cue/releases/tag/v0.1.2-preview)
 
 These builds are unsigned and may replace an existing installation. Use a test account and sample text. If your operating system blocks the installer, stop and wait for a signed build.
 
 | Your computer | Download | After extracting the ZIP |
 | --- | --- | --- |
-| Windows, Intel or AMD | [Windows x64](https://github.com/Vaudeville-Studios/Cue/releases/download/v0.1.1-preview/com.rolecallstudios.cue-desktop-win32-x64-v0.1.1.zip) | Keep the `.installer` folder beside **Cue-Setup.exe**. Open **Cue-Setup.exe**. |
-| Mac with an Apple chip | [Apple silicon](https://github.com/Vaudeville-Studios/Cue/releases/download/v0.1.1-preview/com.rolecallstudios.cue-desktop-darwin-arm64-v0.1.1.zip) | Open the disk image and drag **Cue** to **Applications**. |
-| Mac with an Intel processor | [Intel Mac](https://github.com/Vaudeville-Studios/Cue/releases/download/v0.1.1-preview/com.rolecallstudios.cue-desktop-darwin-x64-v0.1.1.zip) | Open the disk image and drag **Cue** to **Applications**. |
-| Linux, Intel or AMD | [Linux x64](https://github.com/Vaudeville-Studios/Cue/releases/download/v0.1.1-preview/com.rolecallstudios.cue-desktop-linux-x64-v0.1.1.zip) | Extract the `.tar.gz` file and follow **README.txt**. |
-| Linux, ARM processor | [Linux ARM64](https://github.com/Vaudeville-Studios/Cue/releases/download/v0.1.1-preview/com.rolecallstudios.cue-desktop-linux-arm64-v0.1.1.zip) | Extract the `.tar.gz` file and follow **README.txt**. |
+| Windows, Intel or AMD | [Windows x64](https://github.com/Vaudeville-Studios/Cue/releases/download/v0.1.2-preview/com.rolecallstudios.cue-desktop-win32-x64-v0.1.2.zip) | Keep the `.installer` folder beside **Cue-Setup.exe**. Open **Cue-Setup.exe**. |
+| Mac with an Apple chip | [Apple silicon](https://github.com/Vaudeville-Studios/Cue/releases/download/v0.1.2-preview/com.rolecallstudios.cue-desktop-darwin-arm64-v0.1.2.zip) | Open the disk image and drag **Cue** to **Applications**. |
+| Mac with an Intel processor | [Intel Mac](https://github.com/Vaudeville-Studios/Cue/releases/download/v0.1.2-preview/com.rolecallstudios.cue-desktop-darwin-x64-v0.1.2.zip) | Open the disk image and drag **Cue** to **Applications**. |
+| Linux, Intel or AMD | [Linux x64](https://github.com/Vaudeville-Studios/Cue/releases/download/v0.1.2-preview/com.rolecallstudios.cue-desktop-linux-x64-v0.1.2.zip) | Extract the `.tar.gz` file and follow **README.txt**. |
+| Linux, ARM processor | [Linux ARM64](https://github.com/Vaudeville-Studios/Cue/releases/download/v0.1.2-preview/com.rolecallstudios.cue-desktop-linux-arm64-v0.1.2.zip) | Extract the `.tar.gz` file and follow **README.txt**. |
 
 On a Mac, **About This Mac** shows your chip or processor. Cue requires macOS 14 or later. Linux users can check the [desktop requirements](docs/NATIVE.md).
 
 <details>
 <summary>Check your download</summary>
 
-Compare your ZIP's SHA-256 value with the matching filename in [SHA256SUMS](https://github.com/Vaudeville-Studios/Cue/releases/download/v0.1.1-preview/SHA256SUMS). Open a terminal in your downloads folder and replace `filename.zip` with the name you downloaded.
+Compare your ZIP's SHA-256 value with the matching filename in [SHA256SUMS](https://github.com/Vaudeville-Studios/Cue/releases/download/v0.1.2-preview/SHA256SUMS). Open a terminal in your downloads folder and replace `filename.zip` with the name you downloaded.
 
 | System | Command |
 | --- | --- |

@@ -42,4 +42,4 @@ On Windows the tray icon opens a native popup in a separate worker. Confirm the 
 4. Hide the window and choose Quit. Check that the icon, process and local listener disappear. Relaunch and verify sharing starts paused.
 5. Close the window with and without tray support and verify the same shutdown behavior.
 
-Windows, macOS and Linux packaging passed for the 0.1.1 preview. Native installation and operating-system behavior still need the checks above.
+Windows, macOS and Linux packaging passed for the 0.1.2 preview. Native installation and operating-system behavior still need the checks above.
