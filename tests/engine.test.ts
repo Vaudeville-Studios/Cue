@@ -4,7 +4,7 @@ import { isolatedDecoder } from "../src/desktop/decoder-process";
 import { configureTestEngines } from "./test-engines";
 import { test, expect } from "bun:test";
 import { trenchcoat } from "../scripts/trenchcoat";
-import { adapters } from "../src/desktop/engine";
+import { adapters } from "./test-engines";
 import { engineNames } from "../src/shared/catalog";
 import { chat } from "../src/shared/protocol";
 function fixture(body: string, status = 200) {
@@ -84,7 +84,7 @@ test("local API keys stay off environment proxies and redirects", async () => {
         process.execPath,
         "--no-env-file",
         "-e",
-        `import {adapters} from "../src/desktop/engine";
+        `import {adapters} from "./test-engines";
  const a=adapters();await a.local.restore({load:async()=>JSON.stringify([{engine:"mlx",port:${server.port},key:"synthetic"}])});
  console.log((await a.discover("mlx")).state)`,
       ],

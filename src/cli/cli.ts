@@ -1,3 +1,4 @@
+import { checkWorker } from "../desktop/check-worker";
 import embeddedWorker from "../../dist/terminal.cue-worker" with { type: "file" };
 import { isolatedDecoder } from "../desktop/decoder-process";
 import { workerName, workerFiles } from "../desktop/worker-name";
@@ -49,23 +50,14 @@ async function run() {
     await interactive(args);
     return;
   }
-  await withWorker(async (start) => {
-    const decoder = await start(false, AbortSignal.timeout(10000));
-    try {
-      const value = await decoder.decode([
-        'data: {"choices":[{"delta":{"content":"trial"},"finish_reason":"stop"}]}',
-      ]);
-      if (
-        !("text" in value) ||
-        value.text !== "trial" ||
-        value.reason !== "stop"
-      )
-        throw Error();
-      console.log("Isolated worker ready");
-    } finally {
-      await decoder.close();
-    }
-  });
+  try {
+    await withWorker(checkWorker);
+  } catch {
+    console.error(
+      "Isolated worker unavailable. Check the package and OS requirements. Linux requires libseccomp2.",
+    );
+    process.exitCode = 1;
+  }
 }
 async function withWorker(
   action: (start: ReturnType<typeof isolatedDecoder>) => Promise<void>,

@@ -51,6 +51,8 @@ jobs:
         working-directory: sdk
       - run: node scripts/sdk-smoke.mjs
       - run: bun run package
+      - name: Verify worker in unpacked desktop archive
+        run: bun scripts/check-package.ts
       - run: bun run package:cli
       - name: Verify embedded terminal worker
         shell: bash

@@ -3,7 +3,7 @@ import { z } from "zod";
 import { configureTestEngines } from "./test-engines";
 import { expect, test } from "bun:test";
 import { desktop } from "../src/desktop/desktop";
-import { adapters } from "../src/desktop/engine";
+import { adapters } from "./test-engines";
 
 test("discovery offers each local model once and never offers cloud aliases", async () => {
   const engine = adapters(

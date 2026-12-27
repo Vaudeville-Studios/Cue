@@ -8,7 +8,7 @@ import { trenchcoat } from "../scripts/trenchcoat";
 import { cueService } from "../src/desktop/service";
 import { terminal } from "../src/cli/terminal";
 import { gateway } from "../src/relay/gateway";
-import { adapters } from "../src/desktop/engine";
+import { adapters } from "./test-engines";
 import { management, generation, comparison } from "../sdk/src/index";
 
 for (const ending of ["revoke", "reset", "retry reset"])

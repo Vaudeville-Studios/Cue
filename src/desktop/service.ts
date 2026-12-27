@@ -9,6 +9,8 @@ import { localDefaults } from "./desktop-policy";
 import { defaultOutput, defaults, type Budget } from "../shared/limits";
 import { studio, hideModels } from "./private-inventory";
 import { z } from "zod";
+import { isolatedDecoder } from "./decoder-process";
+import { workerName } from "./worker-name";
 import { adapters } from "./engine";
 import { join } from "node:path";
 import { jobAuthorization } from "./job-authorization";
@@ -20,7 +22,7 @@ import { catalog } from "../shared/catalog";
 export async function cueService(
   url: string,
   vault: Vault,
-  engine = adapters(),
+  engine = adapters(undefined, localDefaults, isolatedDecoder(join(import.meta.dir,workerName))),
   {
     policy = localDefaults,
     terminal = false,
@@ -97,7 +99,7 @@ export async function cueService(
       engine.local.list().map(async ({ name, port }) => ({
         name,
         port,
-        ...(await engine.discover(name)),
+        ...(await engine.discover(name, stop.signal)),
       })),
     );
     modelStates = Object.assign({}, ...inventory.map((r) => r.modelStates));
@@ -264,7 +266,7 @@ export async function cueService(
           !engines.some((row) => row.name === a.engine && row.canStart)
         )
           throw Error("Unavailable");
-        if ((await engine.discover(a.engine)).state === "offline" && !closed)
+        if ((await engine.discover(a.engine, stop.signal)).state === "offline" && !closed)
           launcher.start(a.engine);
         await scan();
         break;

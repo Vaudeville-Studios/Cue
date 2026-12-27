@@ -140,3 +140,37 @@ test("aborting a stalled decoder ends a pending read", async () => {
     },
   );
 });
+
+test("discovery distinguishes a missing sandbox from an offline engine", async () => {
+  const client = await configureTestEngines(
+    adapters(
+      async () => Response.json({ data: [{ id: "test" }] }),
+      undefined,
+      isolatedDecoder(worker + ".missing"),
+    ),
+  );
+  expect(await client.discover("ollama")).toEqual({
+    models: [],
+    state: "isolation",
+  });
+});
+test("changing a profile during worker startup prevents forwarding a pending prompt", async () => {
+  let sent = false;
+  const client = await configureTestEngines(
+    adapters(
+      async () => {
+        sent = true;
+        throw Error();
+      },
+      undefined,
+      async (raw, signal) => {
+        await client.local.update("ollama", { engine: "ollama", port: 9999 });
+        return isolatedDecoder(worker)(raw, signal);
+      },
+    ),
+  );
+  await expect(
+    client.generate(job, AbortSignal.timeout(4000), async () => {}),
+  ).rejects.toThrow();
+  expect(sent).toBe(false);
+});

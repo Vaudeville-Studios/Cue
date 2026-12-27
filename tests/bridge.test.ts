@@ -14,7 +14,7 @@ import { z } from "zod";
 import { test, expect } from "bun:test";
 import { gateway } from "../src/relay/gateway";
 import { desktop } from "../src/desktop/desktop";
-import { adapters } from "../src/desktop/engine";
+import { adapters } from "./test-engines";
 import { fixture as signingFixture, relayApi } from "../scripts/fixture";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";

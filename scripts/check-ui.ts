@@ -14,7 +14,7 @@ import { defaults, defaultOutput } from "../src/shared/limits";
 import { desktop } from "../src/desktop/desktop";
 import { gateway } from "../src/relay/gateway";
 import { fixture } from "./fixture";
-import { adapters } from "../src/desktop/engine";
+import { adapters } from "../tests/test-engines";
 import assert from "node:assert/strict";
 const renderer = process.argv.includes("--webkit") ? webkit : chromium;
 const browser = await renderer.launch({ headless: true });

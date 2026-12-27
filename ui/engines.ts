@@ -57,6 +57,7 @@ export function renderEngines(
       auth: "Check the local API key",
       route: "Check the port and /v1 API",
       timeout: "Timed out. Scan again",
+      isolation: "Cue’s isolated worker could not start. Check your Cue installation.",
       unavailable: "Check local API access",
     };
     text.textContent = engineLabel(name) + " / " + labels[state];

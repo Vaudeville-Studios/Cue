@@ -1,5 +1,5 @@
 import { test, expect } from "bun:test";
-import { adapters } from "../src/desktop/engine";
+import { adapters } from "./test-engines";
 import { catalog, engineNames } from "../src/shared/catalog";
 import { chat } from "../src/shared/protocol";
 test("credential isolation and aggregation across configured engines", async () => {

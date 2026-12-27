@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { adapters } from "../src/desktop/engine";
+import { adapters } from "./test-engines";
 import { configureTestEngines } from "./test-engines";
 import { chat } from "../src/shared/protocol";
 

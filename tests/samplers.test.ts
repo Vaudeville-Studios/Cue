@@ -2,7 +2,7 @@ import { samplers } from "../src/desktop/samplers";
 import { test, expect } from "bun:test";
 import { chat } from "../src/shared/protocol";
 import { configureTestEngines } from "./test-engines";
-import { adapters } from "../src/desktop/engine";
+import { adapters } from "./test-engines";
 const job = chat.parse({
   model: "ollama/story",
   temperature: 1,

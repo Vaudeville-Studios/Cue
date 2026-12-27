@@ -1,4 +1,5 @@
-import { decoder, type StartDecoder } from "./decoder";
+import { fifo } from "./fifo";
+import type { StartDecoder } from "./decoder";
 import { EngineFailure, type EngineIssue } from "./engine-issue";
 import { applySamplers, type Sampling } from "./samplers";
 import { stops, transcriptWriter } from "./text-completion";
@@ -48,7 +49,7 @@ async function* batches(
 export function adapters(
   request: EngineRequest = direct,
   policy = localDefaults,
-  startDecoder: StartDecoder = decoder,
+  startDecoder: StartDecoder,
 ) {
   const local = profiles();
   function call(
@@ -65,9 +66,23 @@ export function adapters(
       redirect: "error",
     });
   }
-  async function discover(engine: Engine) {
+  const queue = fifo();
+  async function discover(engine: Engine, stop = new AbortController().signal) {
+    const release = await queue.acquire(stop, 2);
+    try {
+      stop.throwIfAborted();
+      return await inspect(engine, stop);
+    } finally {
+      release();
+    }
+  }
+  async function inspect(engine: Engine, stop: AbortSignal) {
     const start = performance.now();
-    const signal = AbortSignal.timeout(policy.discoveryMs);
+    const signal = AbortSignal.any([
+      stop,
+      AbortSignal.timeout(policy.discoveryMs),
+    ]);
+    let receiving = true;
     try {
       const response = await call(engine, "/models", {
         signal,
@@ -82,11 +97,16 @@ export function adapters(
       let raw = "";
       for await (const lines of batches(response, policy.discoveryKiB))
         raw += lines.join("\n") + "\n";
-      const parser = await startDecoder(false, signal);
+      signal.throwIfAborted();
+      receiving = false;
+      const latencyMs = Math.round(performance.now() - start);
+      const parser = await startDecoder(false, stop).catch(() => null);
+      if (!parser)
+        return { models: [] as string[], state: "isolation" as const };
       let list;
       try {
         list = await parser.discover(raw);
-        signal.throwIfAborted();
+        stop.throwIfAborted();
       } finally {
         await parser.close();
       }
@@ -114,7 +134,7 @@ export function adapters(
       ];
       return {
         models,
-        latencyMs: Math.round(performance.now() - start),
+        latencyMs,
         modelStates: Object.fromEntries(
           list
             .filter((x) => x.status === "loaded" || x.status === "unloaded")
@@ -132,11 +152,12 @@ export function adapters(
         ["ECONNREFUSED", "ConnectionRefused"].includes(String(error.code));
       return {
         models: [] as string[],
-        state: signal.aborted
-          ? ("timeout" as const)
-          : offline
-            ? ("offline" as const)
-            : ("unavailable" as const),
+        state:
+          receiving && signal.aborted
+            ? ("timeout" as const)
+            : offline
+              ? ("offline" as const)
+              : ("unavailable" as const),
       };
     }
   }
@@ -152,7 +173,8 @@ export function adapters(
     body = chat.parse(body);
     const engine = model.parse(body.model).split("/")[0] as Engine;
     const raw = mode === "text";
-    const { port } = local.lookup(engine);
+    const profile = local.lookup(engine);
+    const { port } = profile;
     const fail = (reason: EngineIssue["reason"]): never => {
       throw new EngineFailure({ mode, reason }, port);
     };
@@ -182,6 +204,7 @@ export function adapters(
       });
       if (Buffer.byteLength(payload) > requestKiB * KiB)
         return fail("request_size");
+      if (local.lookup(engine) !== profile) fail("offline");
       const res = await call(
         engine,
         raw ? "/completions" : "/chat/completions",
