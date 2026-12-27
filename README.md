@@ -10,19 +10,21 @@ Install Cue on the computer that runs your model. You can use RoleCall on anothe
 
 Anyone with a RoleCall account can [pair a computer with Cue](https://rolecallstudios.com/cue). You will confirm the request in both apps, then choose which models to share.
 
-### Download the [0.1.3 desktop preview](https://github.com/Vaudeville-Studios/Cue/releases/tag/v0.1.3-preview)
+### Download the [0.1.4 desktop preview](https://github.com/Vaudeville-Studios/Cue/releases/tag/v0.1.4-preview)
 
-**The Security Update.** Start your model server yourself, then open Cue. Cue no longer starts Ollama or LM Studio for you. If you use Linux, check the [desktop requirements](docs/NATIVE.md) for libseccomp. [See what changed](https://github.com/Vaudeville-Studios/Cue/releases/tag/v0.1.3-preview).
+**KoboldCpp 1.127.1** users who saw **Check local API access** can choose **Scan again** after updating.
+
+Start your model server yourself, then open Cue. Cue no longer starts Ollama or LM Studio for you. If you use Linux, check the [desktop requirements](docs/NATIVE.md) for libseccomp. [See what changed](https://github.com/Vaudeville-Studios/Cue/releases/tag/v0.1.4-preview).
 
 These builds are unsigned and may replace an existing installation. Use a test account and sample text. If your operating system blocks the installer, stop and wait for a signed build.
 
 | Your computer | Download | After extracting the ZIP |
 | --- | --- | --- |
-| Windows, Intel or AMD | [Windows x64](https://github.com/Vaudeville-Studios/Cue/releases/download/v0.1.3-preview/com.rolecallstudios.cue-desktop-win32-x64-v0.1.3.zip) | Keep the `.installer` folder beside **Cue-Setup.exe**. Open **Cue-Setup.exe**. |
-| Mac with an Apple chip | [Apple silicon](https://github.com/Vaudeville-Studios/Cue/releases/download/v0.1.3-preview/com.rolecallstudios.cue-desktop-darwin-arm64-v0.1.3.zip) | Open the disk image and drag **Cue** to **Applications**. |
-| Mac with an Intel processor | [Intel Mac](https://github.com/Vaudeville-Studios/Cue/releases/download/v0.1.3-preview/com.rolecallstudios.cue-desktop-darwin-x64-v0.1.3.zip) | Open the disk image and drag **Cue** to **Applications**. |
-| Linux, Intel or AMD | [Linux x64](https://github.com/Vaudeville-Studios/Cue/releases/download/v0.1.3-preview/com.rolecallstudios.cue-desktop-linux-x64-v0.1.3.zip) | Extract the `.tar.gz` file and follow **README.txt**. |
-| Linux, ARM processor | [Linux ARM64](https://github.com/Vaudeville-Studios/Cue/releases/download/v0.1.3-preview/com.rolecallstudios.cue-desktop-linux-arm64-v0.1.3.zip) | Extract the `.tar.gz` file and follow **README.txt**. |
+| Windows, Intel or AMD | [Windows x64](https://github.com/Vaudeville-Studios/Cue/releases/download/v0.1.4-preview/com.rolecallstudios.cue-desktop-win32-x64-v0.1.4.zip) | Keep the `.installer` folder beside **Cue-Setup.exe**. Open **Cue-Setup.exe**. |
+| Mac with an Apple chip | [Apple silicon](https://github.com/Vaudeville-Studios/Cue/releases/download/v0.1.4-preview/com.rolecallstudios.cue-desktop-darwin-arm64-v0.1.4.zip) | Open the disk image and drag **Cue** to **Applications**. |
+| Mac with an Intel processor | [Intel Mac](https://github.com/Vaudeville-Studios/Cue/releases/download/v0.1.4-preview/com.rolecallstudios.cue-desktop-darwin-x64-v0.1.4.zip) | Open the disk image and drag **Cue** to **Applications**. |
+| Linux, Intel or AMD | [Linux x64](https://github.com/Vaudeville-Studios/Cue/releases/download/v0.1.4-preview/com.rolecallstudios.cue-desktop-linux-x64-v0.1.4.zip) | Extract the `.tar.gz` file and follow **README.txt**. |
+| Linux, ARM processor | [Linux ARM64](https://github.com/Vaudeville-Studios/Cue/releases/download/v0.1.4-preview/com.rolecallstudios.cue-desktop-linux-arm64-v0.1.4.zip) | Extract the `.tar.gz` file and follow **README.txt**. |
 
 Running Cue over SSH? [Download the terminal edition](docs/terminal.md) for the computer that runs your model.
 
@@ -31,7 +33,7 @@ On a Mac, **About This Mac** shows your chip or processor. Cue requires macOS 14
 <details>
 <summary>Check your download</summary>
 
-Compare your ZIP's SHA-256 value with the matching filename in [SHA256SUMS](https://github.com/Vaudeville-Studios/Cue/releases/download/v0.1.3-preview/SHA256SUMS). Open a terminal in your downloads folder and replace `filename.zip` with the name you downloaded.
+Compare your ZIP's SHA-256 value with the matching filename in [SHA256SUMS](https://github.com/Vaudeville-Studios/Cue/releases/download/v0.1.4-preview/SHA256SUMS). Open a terminal in your downloads folder and replace `filename.zip` with the name you downloaded.
 
 | System | Command |
 | --- | --- |

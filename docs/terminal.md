@@ -2,7 +2,7 @@
 
 Use the executable matching the **GPU computer**, even when connecting from another OS. The file contains the runtime. A graphical desktop, tray, inbound Cue port and separate Bun installation are unnecessary. The machine needs an already running supported inference server. Keep the engine listening on loopback. Use a private, unprivileged account and your usual secure SSH connection.
 
-Download the **Terminal** ZIP for the engine computer from [The Security Update](https://github.com/Vaudeville-Studios/Cue/releases/tag/v0.1.3-preview). Verify the ZIP against SHA256SUMS and extract it before use. On macOS or Linux, if the executable bit is missing, set it with `chmod u+x` on the extracted file.
+Download the **Terminal** ZIP for the engine computer from [Cue 0.1.4](https://github.com/Vaudeville-Studios/Cue/releases/tag/v0.1.4-preview). Verify the ZIP against SHA256SUMS and extract it before use. On macOS or Linux, if the executable bit is missing, set it with `chmod u+x` on the extracted file.
 
 ## Check isolation
 
