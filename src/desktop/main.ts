@@ -1,3 +1,4 @@
+import { workerName } from "./worker-name";
 import { isolatedDecoder } from "./decoder-process";
 import { windowIcon } from "./window-icon";
 import { vault } from "./vault";
@@ -30,7 +31,7 @@ async function launch() {
   const engines = adapters(
     undefined,
     policy,
-    isolatedDecoder(join(RESOURCES_FOLDER, "app", "decoder-worker.js")),
+    isolatedDecoder(join(RESOURCES_FOLDER, "app", workerName)),
   );
   await engines.local.restore(vault("local-engines"));
   const tray = new Tray({

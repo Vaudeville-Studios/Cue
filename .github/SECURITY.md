@@ -51,9 +51,9 @@ The desktop build listens for local controls on 127.0.0.1:37641. Fork identifier
 
 The desktop starts one decoder subprocess per generation before contacting the configured engine. Only the mode and batches of engine response lines go to the decoder. Replies can include sensitive chat text. The parent checks the decoded fields, packet size and time budget. If startup or decoding fails, the request stops. The desktop never retries in process. The terminal still uses the same parser in process.
 
-- On Windows a Job Object limits the decoder to one process. The worker still has user-level file and network permissions.
+- On Windows a per-job AppContainer requests zero capabilities. The launcher limits the job to one process and 512 MiB, blocks child creation and passes only standard handles. The container has access to its own storage and resources Windows makes available to AppContainers.
 - On Linux the worker requires libseccomp.so.2. It installs a synchronized syscall allowlist before acknowledging readiness. Existing pipes remain usable. The policy denies opening new files, creating sockets and launching processes.
-- On macOS the worker runs separately with the application's permissions. No additional OS sandbox has been verified.
+- The macOS build applies App Sandbox to the helper with no network or personal file entitlements. It also sets the process count limit to zero. Native tests must pass before shipping.
 
 These controls apply to the reply parser only. The desktop still handles job verification, decryption, engine connections, credentials and user controls. It trusts the installed worker bundle and runtime. A separate process alone cannot protect these resources from code running with the same user permissions. Test each packaged target before making release claims.
 

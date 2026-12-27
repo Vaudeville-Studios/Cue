@@ -1,3 +1,4 @@
+import { workerProfile } from "./worker-profile";
 import { dirname } from "node:path";
 import { reply, type StartDecoder } from "./decoder";
 import { maxPacket, packets } from "./decoder-wire";
@@ -5,25 +6,31 @@ import { maxPacket, packets } from "./decoder-wire";
 export function isolatedDecoder(script: string): StartDecoder {
   return async (raw, signal) => {
     signal.throwIfAborted();
-    const child = Bun.spawn({
-      cmd: [
-        process.execPath,
-        "--no-env-file",
-        "--no-addons",
-        "--no-install",
-        script,
-        raw ? "text" : "chat",
-      ],
-      cwd: dirname(script),
-      env:
-        process.platform === "win32"
-          ? { SystemRoot: process.env.SystemRoot }
-          : {},
-      stdin: "pipe",
-      stdout: "pipe",
-      stderr: "ignore",
-      windowsHide: true,
-    });
+    const profile = workerProfile();
+    const spawn = () =>
+      Bun.spawn({
+        cmd: [script, ...(profile ? [profile.id] : []), raw ? "text" : "chat"],
+        cwd: dirname(script),
+        env:
+          process.platform === "win32"
+            ? {
+                SystemRoot: process.env.SystemRoot,
+                LOCALAPPDATA: process.env.LOCALAPPDATA,
+              }
+            : {},
+        stdin: "pipe",
+        stdout: "pipe",
+        stderr: "ignore",
+        windowsHide: true,
+      });
+    let child: ReturnType<typeof spawn>;
+    try {
+      child = spawn();
+    } catch (err) {
+      await profile?.dispose();
+      throw err;
+    }
+    const exited = child.exited.then(() => profile?.dispose());
     let budget = 16;
     const responses = packets(child.stdout, () => budget);
     let closed = false;
@@ -41,7 +48,7 @@ export function isolatedDecoder(script: string): StartDecoder {
       if ((await responses.next()).value !== "ready" || closed) throw Error();
     } catch {
       close();
-      await child.exited;
+      await exited;
       throw Error("Reply decoder unavailable");
     } finally {
       clearTimeout(startup);
@@ -49,7 +56,7 @@ export function isolatedDecoder(script: string): StartDecoder {
     return {
       async close() {
         close();
-        await child.exited;
+        await exited;
       },
       async decode(lines) {
         const timer = setTimeout(close, 5000);

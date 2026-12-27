@@ -1,12 +1,13 @@
+import { buildWorker } from "./build-worker";
 import { trust } from "./build-trust";
 import { prepareIcons } from "./icons";
 const dev = ["dev", "build-only"].includes(process.argv[2]);
 const define = trust(dev);
 prepareIcons();
+buildWorker();
 await Bun.build({
   entrypoints: [
     "src/desktop/main.ts",
-    "src/desktop/decoder-worker.ts",
     ...(process.platform === "win32" ? ["src/desktop/windows-menu.ts"] : []),
   ],
   outdir: "dist",

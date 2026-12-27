@@ -1,32 +1,44 @@
 import { restrictLinuxDecoder } from "./decoder-linux";
 import { dlopen, ptr } from "bun:ffi";
 
-// Apply only inside the disposable decoder, before reading engine data.
+// Only inside the disposable process, before any input is decoded.
 export function confineDecoder() {
   if (process.platform === "linux") return restrictLinuxDecoder();
-  // macOS gets the separate process and bounded IPC only at this stage.
-  if (process.platform === "darwin") return;
-  if (process.platform !== "win32") throw Error("Unsupported decoder policy");
-  const kernel = dlopen("kernel32.dll", {
-    CreateJobObjectW: { args: ["ptr", "ptr"], returns: "ptr" },
-    SetInformationJobObject: {
-      args: ["ptr", "u32", "ptr", "u32"],
-      returns: "i32",
-    },
-    AssignProcessToJobObject: { args: ["ptr", "ptr"], returns: "i32" },
-    CloseHandle: { args: ["ptr"], returns: "i32" },
-    GetCurrentProcess: { args: [], returns: "ptr" },
-  }).symbols;
-  // JOBOBJECT_BASIC_LIMIT_INFORMATION, 64-bit ABI.
-  const limits = Buffer.alloc(64);
-  limits.writeUInt32LE(0x08, 16); // JOB_OBJECT_LIMIT_ACTIVE_PROCESS
-  limits.writeUInt32LE(1, 40);
-  const job = kernel.CreateJobObjectW(null, null);
-  if (
-    !job ||
-    !kernel.SetInformationJobObject(job, 2, ptr(limits), limits.length) ||
-    !kernel.AssignProcessToJobObject(job, kernel.GetCurrentProcess()) ||
-    !kernel.CloseHandle(job)
-  )
-    throw Error("Could not restrict decoder process count");
+  if (process.platform === "win32") {
+    const { GetTokenInformation } = dlopen("advapi32.dll", {
+      GetTokenInformation: {
+        args: ["i64", "i32", "ptr", "u32", "ptr"],
+        returns: "i32",
+      },
+    }).symbols;
+    // GetCurrentProcessToken(), TokenIsAppContainer, TokenCapabilities.
+    const size = Buffer.alloc(4),
+      value = Buffer.alloc(16);
+    for (const [query, expected] of [
+      [29, 1],
+      [30, 0],
+    ]) {
+      if (
+        !GetTokenInformation(-4n, query, ptr(value), value.length, ptr(size)) ||
+        value.readUInt32LE() !== expected
+      )
+        throw Error("Worker outside its AppContainer");
+    }
+    return;
+  }
+  if (process.platform === "darwin") {
+    const { setrlimit } = dlopen("/usr/lib/libSystem.B.dylib", {
+      setrlimit: { args: ["i32", "ptr"], returns: "i32" },
+    }).symbols;
+    const zero = Buffer.alloc(16);
+    if (setrlimit(7, ptr(zero)) !== 0)
+      throw Error("Cannot restrict worker subprocesses"); // RLIMIT_NPROC
+    const { sandbox_check } = dlopen("/usr/lib/libsandbox.1.dylib", {
+      sandbox_check: { args: ["i32", "ptr", "i32"], returns: "i32" },
+    }).symbols;
+    if (sandbox_check(process.pid, null, 0) !== 1)
+      throw Error("Worker outside App Sandbox");
+    return;
+  }
+  throw Error("Unsupported worker platform");
 }
