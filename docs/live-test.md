@@ -1,11 +1,17 @@
-# Staff live test
+# Test pairing without downloading a model
 
-Use a disposable scene with synthetic text. RoleCall stores the scene. The test engine gives scripted responses and never echoes prompts.
+You can test Cue with a scripted reply before running a real model. This checks the connection and controls. It cannot measure GPU performance or model quality.
 
-1. Start the fixture with `bun --no-env-file scripts/trenchcoat.ts` and set a local Ollama profile to its printed loopback port. If that port is already configured, use Scan again.
-2. Sign in as a RoleCall admin within five minutes of pairing. Choose Pair in browser or enter the Cue code at https://rolecallstudios.com/cue. Settings and + Connect Provider also lead here. Compare the account and all four code groups. Stop on any mismatch. Approve on both screens.
-3. Share only astra-in-a-trench-coat. Select it under Local Models in chat. Send a synthetic message, check for the scripted trench coat reply, reload the scene and verify persistence and unchanged hosted credits.
-4. Send wait to hold a streaming response if the final message reaches the engine unchanged. Cancel from chat and then repeat from Cue. Revoke in Settings during work and confirm the old connection remains revoked after restart.
-5. Stop the fixture. Repeat with another device before wider distribution. A scripted response cannot verify GPU use or real model performance.
+For local checks without a RoleCall account, follow [Rehearse without a model](../.github/CONTRIBUTING.md#rehearse-without-a-model).
 
-This preview lacks an OS signature. Use manual private GitHub release downloads. The anonymous updater cannot access a private repository.
+## Check the connection to RoleCall
+
+Use a pairing-enabled build and an account with Cue access. Use a disposable scene and made-up text because RoleCall stores the conversation.
+
+1. [Start the example engine](../.github/CONTRIBUTING.md#rehearse-without-a-model). Keep its terminal open and use the port it prints.
+2. [Pair your computer](../README.md#get-your-first-reply). Cancel if the account or any of the four code groups differ.
+3. Share only **astra-in-a-trench-coat**. In your scene, choose **Cue** in the provider row and select that model. Send a short test message. Check for the scripted reply and a completed request in Cue.
+4. Pause sharing and confirm the model disappears when you reopen the picker. Resume sharing and select it again.
+5. Disconnect and revoke the test pairing. Restart Cue and confirm it stays unpaired. Delete the example engine connection and stop the example process with Ctrl+C.
+
+When reporting an issue, include the app version, operating system and the step that failed. Omit pairing codes, account IDs, credentials and chat text.

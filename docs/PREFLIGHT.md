@@ -78,6 +78,6 @@ The direct transport regression sends a synthetic credential to a disposable loo
 
 Remaining limitations include IPv4 loopback only, fixed OpenAI-compatible paths, no automatic proof of local execution and no guarantee that a listed model supports chat. A cached model can load slowly. Separate computer and engine IDs distinguish duplicate names but do not bind an ID to specific weights. No automatic replay or provider fallback is attempted.
 
-## Handoff
+## Verification scope
 
-The next connected step belongs to RoleCall operations. Prepare the server-only pairing table described in RoleCall docs/cue.md, a persistent relay origin, the trusted RoleCall browser origin and separate signer identities. Build with the resulting public pins. Keep private keys outside the desktop and relay. Run the native matrix in [docs/NATIVE.md](NATIVE.md) and the hosted checks above before release. The December 26 source reviews informed changes to pause, rotation, relay startup, routing, account controls and cancellation. Private-mode SDK regression coverage now includes two accounts and mid-stream revocation. Recheck installed artifacts and real cross-replica cancellation separately. This is not an independent release certification.
+The earlier checks used disposable fixtures. They do not establish native installation behavior, production reliability or independent security certification. See the [release checklist](#before-a-public-release) for remaining work.

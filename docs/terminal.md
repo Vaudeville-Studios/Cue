@@ -17,7 +17,7 @@ chmod u+x ./Cue-linux-x64
 4. Enter `scan`. Copy the full engine/model names you want into one `share` command. For example, if the list includes `ollama/story`, enter `share ollama/story`. Every share replaces the current selection. Check `status` for Online before choosing the model in RoleCall.
 5. Use `activity` to check outcomes. Use `cancel` to interrupt jobs, `pause` to stop sharing, and `revoke confirm` to disconnect this pairing. Type `quit` or press Ctrl+C to stop Cue. A stopped process cannot serve requests.
 
-The hosted relay currently has pairing and generation disabled. A discovery-only build has no relay address at all.
+The desktop ZIPs do not include the terminal app. Pairing requires a configured terminal build and an eligible account. A discovery-only build can list local models without connecting to a relay.
 
 ## Engine and resource controls
 
