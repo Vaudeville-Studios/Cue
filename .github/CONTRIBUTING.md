@@ -2,7 +2,7 @@
 
 Read [README](../README.md), [the protocol](../docs/PROTOCOL.md) and [security boundaries](SECURITY.md). Follow [the local build steps](#development) with a frozen install. You can work on discovery, streaming, pairing and the SDK without a cloud account or GPU. The default build has no relay. Use disposable servers, signing identities and stores.
 
-[Staff live test](../docs/live-test.md) | [Terminal guide](../docs/terminal.md) | [Privacy](../docs/PRIVACY.md)
+[Pairing rehearsal](../docs/live-test.md) | [Terminal guide](../docs/terminal.md) | [Privacy](../docs/PRIVACY.md)
 
 ## Development
 

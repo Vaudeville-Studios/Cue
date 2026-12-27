@@ -26,10 +26,10 @@ bun run review
 bun run package
 ```
 
-Inspect artifacts/ on that host. The manual tag workflow stages preview artifacts on public repositories only. This checkout remains local. No public signing identity, notarization or automated update channel is configured. Treat platform trust warnings as release blockers. Never disable OS verification to install a preview.
+Inspect artifacts/ on the target host. The manual private workflow stages Mac and Linux downloads for one day. Public tag builds also stage an inventory. See [release readiness](PREFLIGHT.md) for current status. Treat platform trust warnings as release blockers. Never disable OS verification to install a preview.
 
 ## Native acceptance
 
 Use a disposable OS account and synthetic engine. Confirm icons, first launch, offline discovery, readable controls, pairing code handoff, and cancellation. Lock the vault and check for clear errors. Verify a clean restart restores choices while keeping sharing paused. Exercise window close, tray restore, pause, quit and relaunch with and without tray support. Revoke, restart and confirm access stays revoked. Check uninstall and manually remove any OS login entry. Record OS, CPU, WebView version, artifact checksum and results.
 
-Windows x64 host evidence covers packaging, archive integrity and headless Chromium and WebKit interaction. The ten macOS icon variants were rendered and dimension checked on Windows. No native app was launched. Native builds and operating-system behavior on macOS and Linux remain unverified.
+Windows, macOS and Linux packaging passed for the 0.1.1 preview. Native installation and operating-system behavior still need the checks above.

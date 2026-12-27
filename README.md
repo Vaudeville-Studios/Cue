@@ -6,21 +6,45 @@ Created by **[ChiBee](https://github.com/Coneja-Chibi)** at **Vaudeville Studios
 
 ## Install Cue
 
-Install Cue on **the computer that runs your model**, even if you play on your phone.
+Install Cue on the computer that runs your model. You can use RoleCall on another device.
 
-> **Staff preview.** For RoleCall, ask the testing team for the current pairing-enabled build. The older 0.1.0 preview predates the pairing fixes. There is no public installer yet.
+**Before you download**, sign in and [check your access to Cue](https://rolecallstudios.com/cue). Pairing is currently limited to approved accounts. Installing Cue won't unlock access.
 
-| System | How to get started |
+### Download the [0.1.1 desktop preview](https://github.com/Vaudeville-Studios/Cue/releases/tag/v0.1.1-preview)
+
+These builds are unsigned and may replace an existing installation. Use a test account and sample text. If your operating system blocks the installer, stop and wait for a signed build.
+
+| Your computer | Download | After extracting the ZIP |
+| --- | --- | --- |
+| Windows, Intel or AMD | [Windows x64](https://github.com/Vaudeville-Studios/Cue/releases/download/v0.1.1-preview/com.rolecallstudios.cue-desktop-win32-x64-v0.1.1.zip) | Keep the `.installer` folder beside **Cue-Setup.exe**. Open **Cue-Setup.exe**. |
+| Mac with an Apple chip | [Apple silicon](https://github.com/Vaudeville-Studios/Cue/releases/download/v0.1.1-preview/com.rolecallstudios.cue-desktop-darwin-arm64-v0.1.1.zip) | Open the disk image and drag **Cue** to **Applications**. |
+| Mac with an Intel processor | [Intel Mac](https://github.com/Vaudeville-Studios/Cue/releases/download/v0.1.1-preview/com.rolecallstudios.cue-desktop-darwin-x64-v0.1.1.zip) | Open the disk image and drag **Cue** to **Applications**. |
+| Linux, Intel or AMD | [Linux x64](https://github.com/Vaudeville-Studios/Cue/releases/download/v0.1.1-preview/com.rolecallstudios.cue-desktop-linux-x64-v0.1.1.zip) | Extract the `.tar.gz` file and follow **README.txt**. |
+| Linux, ARM processor | [Linux ARM64](https://github.com/Vaudeville-Studios/Cue/releases/download/v0.1.1-preview/com.rolecallstudios.cue-desktop-linux-arm64-v0.1.1.zip) | Extract the `.tar.gz` file and follow **README.txt**. |
+
+On a Mac, **About This Mac** shows your chip or processor. Cue requires macOS 14 or later. Linux users can check the [desktop requirements](docs/NATIVE.md).
+
+<details>
+<summary>Check your download</summary>
+
+Compare your ZIP's SHA-256 value with the matching filename in [SHA256SUMS](https://github.com/Vaudeville-Studios/Cue/releases/download/v0.1.1-preview/SHA256SUMS). Open a terminal in your downloads folder and replace `filename.zip` with the name you downloaded.
+
+| System | Command |
 | --- | --- |
-| **Windows x64** | If you have the current staff ZIP, choose **Extract All**. Keep the `.installer` folder beside **Cue-Setup.exe** and open **Cue-Setup.exe**. Cue needs WebView2 and Windows Credential Manager. |
-| **macOS 14 or later** | No verified Mac installer yet. To try local model detection, unlock your login Keychain and follow the Git steps below in Terminal. |
-| **Linux desktop** | No verified Linux installer yet. Use a desktop session with an unlocked keyring. [Install the Linux dependencies](docs/NATIVE.md), then follow the Git steps below in a terminal. |
+| Windows PowerShell | `Get-FileHash filename.zip -Algorithm SHA256` |
+| macOS | `shasum -a 256 filename.zip` |
+| Linux | `sha256sum filename.zip` |
 
-### Run from Git (all three systems)
+If the values differ, discard the ZIP. A matching checksum helps detect a damaged download. It doesn't verify who published the file.
 
-This lets you check whether Cue can find your models. **A standard Git build can't pair with RoleCall.** If you already installed the staff build, skip to [your first reply](#get-your-first-reply).
+</details>
 
-You'll need access to this private repository, [Git](https://git-scm.com/downloads), [Node.js 22 or later](https://nodejs.org/en/download) and [Bun 1.4.2](https://bun.sh/). Open PowerShell on Windows or Terminal on macOS or Linux.
+<details>
+<summary>Run from Git instead</summary>
+
+This lets you check whether Cue can find your models. **A standard Git build can't pair with RoleCall.** For pairing, use a desktop download above.
+
+You'll need [Git](https://git-scm.com/downloads), [Node.js 22 or later](https://nodejs.org/en/download) and [Bun 1.4.2](https://bun.sh/). Open PowerShell on Windows or Terminal on macOS or Linux.
 
 ```sh
 git clone https://github.com/Vaudeville-Studios/Cue.git
@@ -33,6 +57,8 @@ cue
 After setup, type **`cue`** from any folder to open the desktop app. Keep the checkout in place. Setup adds a launcher to your Bun bin folder and prints its location. If your terminal can't find it, add that folder to your PATH and reopen the terminal. To remove the shortcut, delete only the printed launcher file.
 
 After pulling changes, run `bun run setup` again from the Cue folder. To create a local package instead, run `bun run package` and look in `artifacts`. Packaging alone doesn't enable pairing.
+
+</details>
 
 ## Get your first reply
 

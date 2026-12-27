@@ -1,12 +1,29 @@
 # Cue release readiness
 
-## Decision
+## 0.1.1 desktop preview
+
+[Preview downloads](https://github.com/Vaudeville-Studios/Cue/releases/tag/v0.1.1-preview) are for evaluation. Windows x64 came from f9b79c1. The [macOS and Linux build](https://github.com/Vaudeville-Studios/Cue/actions/runs/52029680060) used c00ee93 for both x64 and ARM64. Only the workflow changed between those commits. The five ZIP files match their GitHub asset digests. Source tests and headless browser checks passed. No native installation or live pairing was verified on these packages.
+
+## Before a public release
+
+- [ ] Review history, release assets, workflow logs and distribution rights, including embedded fonts and runtime licenses. Keep signing material out of the checkout. Verify private security reporting is available.
+- [ ] Complete an independent security review. Verify the deployed platform and relay configuration, account eligibility, recovery and revocation before expanding pairing access.
+- [ ] Build from the intended release commit using the final version and approved public settings. Sign Windows binaries, sign and notarize the macOS app, and authenticate the Linux distribution. Generate checksums only after packaging the final signed files.
+- [ ] Complete [native acceptance](NATIVE.md#native-acceptance) on every target. Record results for clean installation, upgrade, cancellation, revocation and uninstall. Resolve any OS trust warning before recommending installation.
+- [ ] Produce [signed update manifests](updates.md) offline. Confirm the previous client verifies a newer stable release, rejects tampered packages and can access the release feed without authentication.
+- [ ] Publish corresponding source, notices and checksums alongside the reviewed packages. Check the download links and access instructions while signed out. Keep the preview separate from the stable release.
+
+## Historical discovery-only checks
+
+The following notes cover the earlier local discovery build. They do not describe the 0.1.1 packages.
+
+### Original decision
 
 Local engineering preview only. No public deployment, real user account, GPU workload, installer launch or release signing was used in this pass. The Windows canary ZIP is a discovery build from before the latest pause and revocation changes. Rebuild before installer testing. A separate development build checked synthetic example origins and pins. No connected release was produced.
 
 ## Reproduce the local checks
 
-Use the commands in README. Run `bun run review` to create the offline HTML, SVG sources and PNGs under dist/review. Review the identity switcher, pairing flow, model selection and paused state. The review uses the embedded desktop UI with a simulated local service and illustrative RoleCall, tray and relay views. The logo choice affects only the preview.
+Use the commands in [Contributing](../.github/CONTRIBUTING.md#development). Run `bun run review` to create the offline HTML, SVG sources and PNGs under dist/review. Review the identity switcher, pairing flow, model selection and paused state. The review uses the embedded desktop UI with a simulated local service and illustrative RoleCall, tray and relay views. The logo choice affects only the preview.
 
 In a clean checkout of the RoleCall feature branch, install from package-lock.json. Run `tsc --noEmit` and the ten Vitest files listed in docs/cue.md. Never install over a junction to another working tree. This pass used an isolated install with npm lifecycle scripts disabled and no production configuration. It did not run a production Next build.
 
