@@ -8,7 +8,7 @@ Created by **[ChiBee](https://github.com/Coneja-Chibi)** at **Vaudeville Studios
 
 Install Cue on the computer that runs your model. You can use RoleCall on another device.
 
-**Before you download**, sign in and [check your access to Cue](https://rolecallstudios.com/cue). Pairing is currently limited to approved accounts. Installing Cue won't unlock access.
+Anyone with a RoleCall account can [pair a computer with Cue](https://rolecallstudios.com/cue). You will confirm the request in both apps, then choose which models to share.
 
 ### Download the [0.1.2 desktop preview](https://github.com/Vaudeville-Studios/Cue/releases/tag/v0.1.2-preview)
 
@@ -69,7 +69,7 @@ To build an installer instead, run `bun run package` and look in `artifacts`.
 
 ## Get your first reply
 
-You'll need a RoleCall account and a text model running in an app like **Ollama** or **LM Studio**.
+Start with the illustrated guide for [Ollama](https://rolecallstudios.com/local-models/ollama), [LM Studio](https://rolecallstudios.com/local-models/lmstudio) or [KoboldCpp](https://rolecallstudios.com/local-models/koboldcpp). You can also [browse all local model setup guides](https://rolecallstudios.com/local-models).
 
 1. **Find your model.** Start your model app and turn on its local server. In Cue, choose **Add an engine**, select the app, check that the port matches, then choose **Save and scan**. Look for your model's name under the engine.
 2. **Link your computer.** Choose **Pair in browser**. Playing on another device? Choose **Get pairing code** and enter it on [RoleCall's Cue page](https://rolecallstudios.com/cue). Sign in and choose **Pair with Cue**.
