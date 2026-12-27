@@ -1,6 +1,6 @@
 {
   "name": "cue",
-  "version": "0.1.1-preview",
+  "version": "0.1.2-preview",
   "license": "AGPL-3.0-or-later",
   "type": "module",
   "scripts": {
