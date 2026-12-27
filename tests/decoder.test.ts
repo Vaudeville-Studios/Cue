@@ -163,10 +163,13 @@ test("changing a profile during worker startup prevents forwarding a pending pro
         throw Error();
       },
       undefined,
-      async (raw, signal) => {
-        await client.local.update("ollama", { engine: "ollama", port: 9999 });
-        return isolatedDecoder(worker)(raw, signal);
-      },
+      Object.assign(
+        async (raw: boolean, signal: AbortSignal) => {
+          await client.local.update("ollama", { engine: "ollama", port: 9999 });
+          return isolatedDecoder(worker)(raw, signal);
+        },
+        { relay: isolatedDecoder(worker).relay },
+      ),
     ),
   );
   await expect(
@@ -184,3 +187,31 @@ test("shutdown closes a live worker and rejects late launches", async () => {
   await expect(workers(false, signal)).rejects.toThrow();
   await parser.close();
 });
+
+test("relay worker rejects malformed or extra data and never substitutes a different command", async () => {
+  const message = {
+    op: "next",
+    id: crypto.randomUUID(),
+    session: crypto.randomUUID(),
+  };
+  const check = async (path: string, json: string) => {
+    const worker = await isolatedDecoder(path).relay(AbortSignal.timeout(5000));
+    try {
+      const failure = await worker.parse(json).catch((error: unknown) => error);
+      expect(failure).toBeInstanceOf(Error);
+    } finally {
+      await worker.close();
+    }
+  };
+  await check(worker, "{");
+  await check(worker, JSON.stringify({ ...message, extra: true }));
+  await withScript(
+    `
+    const out=Bun.stdout.writer();
+    out.write('"ready"\\n');await out.flush();
+    for await(const chunk of Bun.stdin.stream()) {
+      out.write(JSON.stringify(${JSON.stringify({ ...message, op: "cancel" })})+"\\n");await out.flush();
+    }`,
+    (path) => check(path, JSON.stringify(message)),
+  );
+}, 15000);

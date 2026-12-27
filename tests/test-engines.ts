@@ -1,11 +1,17 @@
+import { isolatedDecoder } from "../src/desktop/decoder-process";
+import { workerName } from "../src/desktop/worker-name";
+import { join } from "node:path";
 import { catalog } from "../src/shared/catalog";
 import { decoder } from "../src/desktop/decoder";
 import { adapters as create } from "../src/desktop/engine";
 
+export const testWorkers = isolatedDecoder(
+  join(import.meta.dir, "../dist", workerName),
+);
 export function adapters(
   request?: Parameters<typeof create>[0],
   policy?: Parameters<typeof create>[1],
-  start = decoder,
+  start = Object.assign(decoder, { relay: testWorkers.relay }),
 ) {
   return create(request, policy, start);
 }

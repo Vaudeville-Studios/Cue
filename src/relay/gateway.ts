@@ -9,7 +9,7 @@ import { effective, KiB } from "../shared/limits";
 import { Database } from "bun:sqlite";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
-import { localId, chat, event, hash, origin, label, key } from "../shared/protocol";
+import { deviceRequests, localId, chat, event, hash, origin, label, key } from "../shared/protocol";
 import { run, fail, type Peer } from "./relay";
 type Device = {
   approved: number;
@@ -211,9 +211,7 @@ export function gateway(
           return denied();
         }
         if (device && route === "POST /renew") {
-          const { digest } = z
-            .strictObject({ digest: key })
-            .parse(JSON.parse(raw));
+          const { digest } = deviceRequests["/renew"].parse(JSON.parse(raw));
           if (
             token === digest ||
             !db
@@ -228,9 +226,7 @@ export function gateway(
         }
         if (device && route === "POST /api-key") {
           if (config.privateMode) return denied();
-          const { digest } = z
-            .strictObject({ digest: key.nullable() })
-            .parse(JSON.parse(raw));
+          const { digest } = deviceRequests["/api-key"].parse(JSON.parse(raw));
           if (!byToken.get(token, platform)) return denied();
           db.run("UPDATE devices SET api=? WHERE id=?", [digest, device.id]);
           for (const job of peers.get(device.id)?.jobs.values() ?? [])

@@ -47,6 +47,12 @@ See the [privacy and retention map](../docs/PRIVACY.md), [protocol](../docs/PROT
 
 The desktop build listens for local controls on 127.0.0.1:37641. Fork identifiers use an ephemeral loopback port. POST requires the expected host and a random per-launch capability delivered by URL fragment and held in webview session storage. The origin must match. When WebView2 omits Origin, Cue requires same-origin fetch metadata and the exact local page URL as the referer. Local malware or tools with access to webview storage could obtain this capability. Closing to the tray keeps the service live until pause, revocation or quit. No webview heartbeat is required. An interrupted approval can leave a provisional credential. It permits revocation and cannot start sharing or issue app keys through Cue. The remote socket exposes no control routes. Local engines are trusted. A process on their ports could see prompts. Check cloud execution and disable it in the engine if required.
 
+### Relay worker
+
+For each sharing connection Cue starts a separate restricted helper. It checks incoming WebSocket messages against the relay command schema before the host processes them. The host requires the same compact JSON bytes back, validates the schema again and independently checks session, identity, authorization, selected models and limits. The queue admits at most 64 waiting frames and caps total pending input at the smaller of the connection budget and 32 MiB minus the newline delimiter. A worker failure stops work. Cue never switches to an unrestricted parser.
+
+The worker receives the outer relay message, including the account identifier and proof. In private mode the prompt remains encrypted at this stage. In configurations using app-key proofs the frame can contain the app key and plaintext. The helper never receives the device private key, local engine keys or management token from the host. The host still owns the WebSocket, parses the returned IPC data, decrypts requests and handles management responses. Outgoing management requests use an allowlist of seven operations with shared body schemas.
+
 ### Engine workers
 
 The desktop and terminal launch a fresh helper for each model listing and each generation. The helper must activate its OS restrictions and acknowledge readiness before Cue sends data. A missing or failed helper stops that operation. There is no in-process fallback.

@@ -1,3 +1,4 @@
+import type { isolatedDecoder } from "./decoder-process";
 import { fifo } from "./fifo";
 import type { StartDecoder } from "./decoder";
 import { EngineFailure, type EngineIssue } from "./engine-issue";
@@ -55,7 +56,8 @@ async function* batches(
 export function adapters(
   request: EngineRequest = direct,
   policy = localDefaults,
-  startDecoder: StartDecoder,
+  startDecoder: StartDecoder &
+    Pick<ReturnType<typeof isolatedDecoder>, "relay">,
 ) {
   const local = profiles();
   function call(engine: Engine, path: keyof typeof routes, init: RequestInit) {
@@ -252,5 +254,5 @@ export function adapters(
       await parser.close();
     }
   }
-  return { discover, generate, local };
+  return { discover, generate, local, relay: startDecoder.relay };
 }

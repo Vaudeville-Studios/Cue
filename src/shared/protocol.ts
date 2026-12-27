@@ -21,6 +21,21 @@ export const identity = z.strictObject({ account: label, platform: label });
 export const key = z.string().regex(/^[a-f0-9]{64}$/);
 import { validEngine } from "./catalog";
 
+export const deviceRequests = {
+  "/pair": z.strictObject({
+    name: label,
+    twoPhase: z.literal(true),
+    id: z.uuid(),
+    publicKey: z.string().min(1).max(1024),
+  }),
+  "/pending": z.undefined(),
+  "/approve": identity,
+  "/binding": z.undefined(),
+  "/renew": z.strictObject({digest:key}),
+  "/api-key": z.strictObject({digest:key.nullable()}),
+  "/device": z.undefined(),
+};
+
 export const managementBytes = 4096;
 export const offer = z.strictObject({
   code: pairingCode,

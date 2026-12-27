@@ -1,3 +1,4 @@
+import { command } from "../shared/protocol";
 import { operation } from "./engine-data";
 import { launchContainer } from "./windows-container";
 import { z } from "zod";
@@ -6,7 +7,7 @@ import { confineDecoder } from "./decoder-policy";
 import { maxPacket, packets } from "./decoder-wire";
 
 try {
-  const mode = z.enum(["text", "chat"]).parse(process.argv.at(-1));
+  const mode = z.enum(["text", "chat", "relay"]).parse(process.argv.at(-1));
   if (process.platform === "win32" && process.argv[2] !== "--contained")
     launchContainer(process.argv[2], mode);
   const parser = await decoder(mode === "text", new AbortController().signal);
@@ -15,13 +16,20 @@ try {
   confineDecoder();
   output.write('"ready"\n');
   await output.flush();
-  for await (const value of packets(input)) {
+  async function handle(value: unknown) {
+    if (mode === "relay") {
+      command.parse(value);
+      return value;
+    }
     const request = operation.parse(value);
-    const result = await (request.op === "discover"
+    return request.op === "discover"
       ? parser.discover(request.json)
       : request.op === "prepare"
         ? parser.prepare(request.messages)
-        : parser.decode(request.lines));
+        : parser.decode(request.lines);
+  }
+  for await (const value of packets(input)) {
+    const result = await handle(value).catch(() => null);
     const packet = JSON.stringify(result) + "\n";
     if (Buffer.byteLength(packet) > maxPacket) throw Error();
     output.write(packet);

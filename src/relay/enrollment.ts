@@ -1,7 +1,7 @@
 import { randomBytes, createPublicKey } from "node:crypto";
 import { z } from "zod";
 import { studio } from "../desktop/private-inventory";
-import { label, pairingCode, accentColor, identity } from "../shared/protocol";
+import { deviceRequests, pairingCode, accentColor, identity } from "../shared/protocol";
 import { fail } from "./relay";
 import type { Database } from "bun:sqlite";
 import type { policy } from "./policy";
@@ -47,14 +47,7 @@ export function enrollment(
   ) {
     const denied = () => fail("Unavailable", 403);
     if (route === "POST /pair" && !account) {
-      const { id, publicKey } = z
-        .strictObject({
-          name: label,
-          twoPhase: z.literal(true),
-          id: z.uuid(),
-          publicKey: z.string().min(1).max(1024),
-        })
-        .parse(JSON.parse(raw));
+      const { id, publicKey } = deviceRequests["/pair"].parse(JSON.parse(raw));
       if (
         !control.pairing ||
         pending.size >= config.pending ||

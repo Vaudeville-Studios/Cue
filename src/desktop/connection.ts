@@ -1,3 +1,4 @@
+import { maxPacket } from "./decoder-wire";
 import { EngineFailure } from "./engine-issue";
 import { management } from "./management";
 import { stillBound } from "./renew";
@@ -8,12 +9,7 @@ import type { Snapshot } from "./controls";
 import { localDefaults } from "./desktop-policy";
 import { defaults, effective, KiB, type Budget } from "../shared/limits";
 import { z } from "zod";
-import {
-  desktopVersion,
-  type saved,
-  command,
-  type Event,
-} from "../shared/protocol";
+import { desktopVersion, type saved, type Event } from "../shared/protocol";
 import { adapters } from "./engine";
 export type Pair = z.infer<typeof saved>;
 export function connect(
@@ -21,7 +17,7 @@ export function connect(
   pair: Pair,
   models: string[],
   limit: number,
-  engine: Pick<ReturnType<typeof adapters>, "generate">,
+  engine: Pick<ReturnType<typeof adapters>, "generate" | "relay">,
   status: (state: string) => void,
   activity: (
     result: Snapshot["recent"][number]["result"],
@@ -54,7 +50,10 @@ export function connect(
   let timer: ReturnType<typeof setTimeout>;
   async function retryOpen() {
     try {
-      const bound = await stillBound(pair, management(url, policy, stop.signal));
+      const bound = await stillBound(
+        pair,
+        management(url, policy, stop.signal),
+      );
       if (stopped) return;
       if (!bound) {
         if (onRevoked) onRevoked();
@@ -82,12 +81,41 @@ export function connect(
       limits = local;
     const seen = new Set<string>();
     const hello = setTimeout(() => ws.close(), policy.handshakeMs);
+    const disconnected = new AbortController();
+    const signal = AbortSignal.any([stop.signal, disconnected.signal]);
+    const frames = fifo();
+    function disconnect() {
+      disconnected.abort();
+      cancel();
+      ws.close();
+    }
+    function failed() {
+      if (signal.aborted) return;
+      stopped = true;
+      status(
+        "Relay isolation failed. Pause sharing and check your Cue installation.",
+      );
+      disconnect();
+    }
+    const parser = engine.relay(signal).then(
+      (worker) => {
+        void worker.exited.then(failed, failed);
+        return worker;
+      },
+      () => {
+        failed();
+        return null;
+      },
+    );
+    let backlog = 0;
     const send = (frame: Event) => {
       if (ws.readyState === 1 && ws.bufferedAmount < bytes)
         ws.send(JSON.stringify(frame));
       else ws.close();
     };
     ws.onclose = () => {
+      disconnected.abort();
+      void parser.then((p) => p?.close()).catch(() => {});
       clearTimeout(hello);
       cancel();
       if (!stopped) {
@@ -96,16 +124,28 @@ export function connect(
         retry = Math.min(retry * 2, 30000);
       }
     };
-    ws.onerror = () => ws.close();
+    ws.onerror = disconnect;
     ws.onmessage = async ({ data }) => {
       if (stopped) return;
       try {
-        if (
-          typeof data !== "string" ||
-          Buffer.byteLength(data) > bytes * 3 + KiB
-        )
+        if (typeof data !== "string" || frames.counts().waiting >= 64)
           throw Error();
-        const msg = command.parse(JSON.parse(data));
+        const size = Buffer.byteLength(data);
+        if ((backlog += size) > Math.min(bytes * 3 + KiB, maxPacket - 1))
+          throw Error();
+        const release = await frames.acquire(signal, 1);
+        let msg;
+        try {
+          const worker = await parser;
+          if (!worker) throw Error();
+          signal.throwIfAborted();
+          msg = await worker.parse(data);
+          signal.throwIfAborted();
+          if (ws.readyState !== 1) throw Error();
+        } finally {
+          backlog -= size;
+          release();
+        }
         if (msg.op === "hello") {
           if (
             session ||
@@ -245,11 +285,14 @@ export function connect(
               if (error instanceof EngineFailure && !job.signal.aborted) {
                 detail = error.message + " Local port " + error.port + ".";
                 if (sealed)
-                  await write(await sealed.seal({
-                    failure: error.issue.reason === "decoder"
-                      ? { mode, reason: "incomplete" }
-                      : error.issue,
-                  }));
+                  await write(
+                    await sealed.seal({
+                      failure:
+                        error.issue.reason === "decoder"
+                          ? { mode, reason: "incomplete" }
+                          : error.issue,
+                    }),
+                  );
               }
               throw error;
             });
@@ -289,7 +332,7 @@ export function connect(
           if (!jobs.size && !stopped && ws.readyState === 1) status("Online");
         }
       } catch {
-        ws.close();
+        disconnect();
       }
     };
   }
